@@ -20,17 +20,20 @@ public class DocumentsController : ControllerBase
     private readonly PdfTextExtractor _pdfTextExtractor;
     private readonly TextChunker _textChunker;
     private readonly EmbeddingService _embeddingService;
+    private readonly IConfiguration _configuration;
 
     public DocumentsController(
         MediClaimDbContext db,
         PdfTextExtractor pdfTextExtractor,
         TextChunker textChunker,
-        EmbeddingService embeddingService)
+        EmbeddingService embeddingService,
+        IConfiguration configuration)
     {
         _db = db;
         _pdfTextExtractor = pdfTextExtractor;
         _textChunker = textChunker;
         _embeddingService = embeddingService;
+        _configuration = configuration;
     }
 
     [HttpPost("upload")]
@@ -55,7 +58,10 @@ public class DocumentsController : ControllerBase
         if (string.IsNullOrWhiteSpace(extractedText))
             return BadRequest("No readable text could be extracted from the PDF.");
 
-        var chunks = _textChunker.ChunkWithPages(extractedText);
+        // "sections" (default): one chunk per numbered section. "fixed": 220-word windows, 40 overlap.
+        var chunks = _configuration["Chunking:Strategy"] == "fixed"
+            ? _textChunker.ChunkWithPages(extractedText)
+            : _textChunker.ChunkBySections(extractedText);
 
         // Page markers alone (e.g. a scanned PDF) produce no chunks
         if (chunks.Count == 0)

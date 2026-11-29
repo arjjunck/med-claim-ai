@@ -33,3 +33,22 @@ It costs about 1 ms here and adds exact-term matching (claim numbers, procedure 
 - Reranker: `nvidia/nemotron-3.5-rerank-8b`. The previously documented `llama-3.2-nv-rerankqa-1b-v2` /
   `llama-nemotron-rerank-1b-v2` hosted endpoint returns HTTP 410 since August 2026. If reranking fails,
   the pipeline logs a warning and keeps the hybrid order.
+
+## Structure-aware chunking
+
+Upload now splits on numbered section headings (`Chunking:Strategy = sections`) instead of fixed
+220-word windows. The test policy becomes 7 chunks instead of 4.
+
+| Configuration (reranking off) | recall@1 | MRR |
+|---|---:|---:|
+| Fixed windows, hybrid | 0.837 | 0.919 |
+| Sections, hybrid | 0.860 | 0.926 |
+| Sections, hybrid + rerank | 1.000 | 1.000 |
+
+One more question out of 43 ranks the right page first. A small gain on a 3-page document; the
+benefit should grow on long policies where fixed windows cut across many sections. Tables are still
+flattened by PDF text extraction, so a table row and its header can only stay together if they are in
+the same section.
+
+After the chunking change the largest best-distance for any question rose to 0.87, close to the 0.90
+relevance threshold; re-check `docs/benchmarks/relevance-threshold.md` with the full judged eval.
