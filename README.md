@@ -173,8 +173,10 @@ push; with the `NVIDIA_API_KEY` secret it also runs both evaluations with qualit
 
 ## Deployment
 
-- **Azure (live demo):** Azure Container Apps (web, API, agent) and Azure Database for PostgreSQL
-  Flexible Server; `infra/azure/deploy.sh` updates it in place ([steps](infra/azure/README.md)).
+- **Oracle Cloud (Always Free):** the whole stack on one Ampere A1 VM with Docker Compose and Caddy
+  (automatic HTTPS); `infra/oracle/setup.sh` sets up a fresh Ubuntu VM ([steps](infra/oracle/README.md)).
+- **Azure:** v1.1.0 ran on Azure Container Apps and PostgreSQL Flexible Server (Azure for Students);
+  `infra/azure/deploy.sh` upgrades such a deployment in place ([steps](infra/azure/README.md)).
 - **AWS:** Terraform in `infra/terraform` (validated, not applied); see its README for cost and the
   deploy, record, destroy steps.
 

@@ -1,0 +1,85 @@
+# Production stack for one VM (Oracle Cloud Always Free Ampere A1, or any Linux host with Docker).
+# Only Caddy is reachable from outside (80/443, automatic HTTPS); everything else is on the internal
+# network. Values come from .env next to this file, written by setup.sh.
+name: mediclaim
+
+services:
+  db:
+    image: pgvector/pgvector:pg17
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: mediclaim_ai
+      POSTGRES_USER: mediclaim
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?run setup.sh to create .env}
+    volumes:
+      - db-data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U mediclaim -d mediclaim_ai"]
+      interval: 5s
+      timeout: 5s
+      retries: 20
+
+  api:
+    image: arjjunck/mediclaim-api:${TAG:-v2.0.0}
+    restart: unless-stopped
+    depends_on:
+      db:
+        condition: service_healthy
+    environment:
+      ASPNETCORE_ENVIRONMENT: Production
+      ConnectionStrings__DefaultConnection: Host=db;Port=5432;Database=mediclaim_ai;Username=mediclaim;Password=${POSTGRES_PASSWORD}
+      Database__MigrateOnStartup: "true"
+      OpenAI__ApiKey: ${NVIDIA_API_KEY:?run setup.sh to create .env}
+      Jwt__Key: ${JWT_KEY:?run setup.sh to create .env}
+      Jwt__Issuer: MediClaimAI
+      Jwt__Audience: MediClaimAIUsers
+      Cors__AllowedOrigins__0: https://${DOMAIN}
+      Sentry__Dsn: ${SENTRY_DSN:-}
+      OTEL_EXPORTER_OTLP_ENDPOINT: ${OTEL_EXPORTER_OTLP_ENDPOINT:-}
+      OTEL_EXPORTER_OTLP_PROTOCOL: ${OTEL_EXPORTER_OTLP_PROTOCOL:-http/protobuf}
+      OTEL_EXPORTER_OTLP_HEADERS: ${OTEL_EXPORTER_OTLP_HEADERS:-}
+
+  agent:
+    image: arjjunck/mediclaim-agent:${TAG:-v2.0.0}
+    restart: unless-stopped
+    depends_on:
+      - api            # the API applies the migrations, including the agent tables
+    environment:
+      DATABASE_URL: postgresql://mediclaim:${POSTGRES_PASSWORD}@db:5432/mediclaim_ai
+      JWT_KEY: ${JWT_KEY}
+      JWT_ISSUER: MediClaimAI
+      JWT_AUDIENCE: MediClaimAIUsers
+      MEDICLAIM_API_URL: http://api:8080
+      NVIDIA_API_KEY: ${NVIDIA_API_KEY}
+      SENTRY_DSN: ${SENTRY_DSN:-}
+
+  web:
+    image: arjjunck/mediclaim-web:${TAG:-v2.0.0}
+    restart: unless-stopped
+    depends_on:
+      - api
+      - agent
+    environment:
+      API_UPSTREAM: http://api:8080
+      AGENT_UPSTREAM: http://agent:3001
+
+  caddy:
+    image: caddy:2
+    restart: unless-stopped
+    depends_on:
+      - web
+    environment:
+      DOMAIN: ${DOMAIN:?run setup.sh to create .env}
+    ports:
+      - "80:80"
+      - "443:443"
+      - "443:443/udp"
+    volumes:
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy-data:/data
+      - caddy-config:/config
+
+volumes:
+  db-data:
+  caddy-data:
+  caddy-config:

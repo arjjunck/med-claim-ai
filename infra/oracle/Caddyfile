@@ -1,0 +1,13 @@
+# Automatic HTTPS (Let's Encrypt) for $DOMAIN, everything forwarded to the Next.js app, which forwards
+# /api and /agent to the services. Caddy sets X-Forwarded-For to the client address; the API trusts
+# exactly one hop, so rate limits apply per real client. Server-sent events are flushed immediately.
+{$DOMAIN} {
+	encode zstd gzip
+	reverse_proxy web:3000
+	header {
+		Strict-Transport-Security "max-age=31536000"
+		X-Content-Type-Options nosniff
+		Referrer-Policy strict-origin-when-cross-origin
+		-Server
+	}
+}
