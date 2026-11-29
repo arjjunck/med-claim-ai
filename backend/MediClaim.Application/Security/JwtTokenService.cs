@@ -9,6 +9,9 @@ namespace MediClaim.Application.Security;
 
 public class JwtTokenService
 {
+    /// <summary>The user's organisation; the API uses it as the tenant for row-level security.</summary>
+    public const string OrganisationClaim = "org_id";
+
     private readonly IConfiguration _configuration;
 
     public JwtTokenService(IConfiguration configuration)
@@ -22,7 +25,8 @@ public class JwtTokenService
         {
           new Claim(ClaimTypes.NameIdentifier, user.Id.ToString()),
             new Claim(JwtRegisteredClaimNames.Email, user.Email),
-            new Claim("name", user.FullName)
+            new Claim("name", user.FullName),
+            new Claim(OrganisationClaim, user.OrganisationId.ToString())
         };
 
         var key = new SymmetricSecurityKey(

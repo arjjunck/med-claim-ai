@@ -1,0 +1,14 @@
+{
+  "name": "mediclaim-e2e",
+  "private": true,
+  "description": "End-to-end tests through the real UI (Next.js) against the running stack.",
+  "scripts": {
+    "test": "playwright test",
+    "typecheck": "tsc --noEmit"
+  },
+  "devDependencies": {
+    "@playwright/test": "^1.65.1",
+    "@types/node": "^22.20.7",
+    "typescript": "^5.9.3"
+  }
+}

@@ -9,5 +9,6 @@ public record ClaimResponse(
     DateTime ClaimDate,
     string ProviderName,
     string RiskLevel,
-    string RiskReason
+    string RiskReason,
+    string? Description = null
 );

@@ -1,0 +1,157 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  backend:
+    name: .NET build, unit and integration tests
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 10.0.x
+      - run: dotnet restore backend/MediClaim.slnx
+      - run: dotnet build backend/MediClaim.slnx --no-restore -c Release -warnaserror:NU1901,NU1902,NU1903,NU1904
+      - name: Unit tests
+        run: dotnet test backend/MediClaim.Tests --no-build -c Release --logger "trx;LogFileName=unit.trx"
+      - name: Integration tests (Testcontainers, real Postgres + pgvector, row-level security)
+        run: dotnet test backend/MediClaim.IntegrationTests --no-build -c Release --logger "trx;LogFileName=integration.trx"
+      - name: Migrations are up to date with the model
+        run: |
+          dotnet tool install --global dotnet-ef
+          dotnet ef migrations has-pending-model-changes -p backend/MediClaim.Infrastructure -s backend/MediClaim.Api
+
+  node:
+    name: ${{ matrix.package }} (typecheck, lint, test, build)
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - package: frontend
+            run: npm run typecheck && npm run lint && npm run build
+          - package: services/compliance-agent
+            run: npm run typecheck && npm test && npm run build
+          - package: evals
+            run: npm run typecheck && npm test
+          - package: e2e
+            run: npm run typecheck
+    defaults:
+      run:
+        working-directory: ${{ matrix.package }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: ${{ matrix.package }}/package-lock.json
+      - run: npm ci
+      - run: npm audit --omit=dev --audit-level=high
+      - run: ${{ matrix.run }}
+
+  docker:
+    name: Docker images build
+    runs-on: ubuntu-latest
+    strategy:
+      matrix:
+        image:
+          - { name: api, context: backend }
+          - { name: agent, context: services/compliance-agent }
+          - { name: web, context: frontend }
+    steps:
+      - uses: actions/checkout@v4
+      - uses: docker/setup-buildx-action@v3
+      - uses: docker/build-push-action@v6
+        with:
+          context: ${{ matrix.image.context }}
+          push: false
+          tags: mediclaim-${{ matrix.image.name }}:ci
+          cache-from: type=gha,scope=${{ matrix.image.name }}
+          cache-to: type=gha,mode=max,scope=${{ matrix.image.name }}
+
+  terraform:
+    name: Terraform fmt and validate
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: infra/terraform
+    steps:
+      - uses: actions/checkout@v4
+      - uses: hashicorp/setup-terraform@v3
+      - run: terraform fmt -check -recursive
+      - run: terraform init -backend=false
+      - run: terraform validate
+
+  # Needs the NVIDIA_API_KEY repository secret: the full stack calls NVIDIA models. Skipped (with a
+  # notice) when the secret is not configured, for example on pull requests from forks.
+  e2e-and-evals:
+    name: End-to-end tests and evaluations
+    needs: [backend, node, docker]
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    env:
+      NVIDIA_API_KEY: ${{ secrets.NVIDIA_API_KEY }}
+      POSTGRES_PASSWORD: ci-postgres-password
+      JWT_KEY: ci-jwt-key-that-is-long-enough-for-hs256-signing
+    steps:
+      - uses: actions/checkout@v4
+      - name: Check for the NVIDIA key
+        id: key
+        run: |
+          if [ -z "$NVIDIA_API_KEY" ]; then
+            echo "::notice::NVIDIA_API_KEY secret not set; skipping end-to-end tests and evaluations."
+            echo "present=false" >> "$GITHUB_OUTPUT"
+          else
+            echo "present=true" >> "$GITHUB_OUTPUT"
+          fi
+      - name: Start the stack
+        if: steps.key.outputs.present == 'true'
+        run: |
+          cat > ci.override.yml <<'YAML'
+          services:
+            api:
+              environment:
+                RateLimiting__AskPerMinute: "1000"
+                RateLimiting__AuthPerMinute: "1000"
+          YAML
+          docker compose -f docker-compose.yml -f ci.override.yml up -d --build --wait db api agent web
+      - uses: actions/setup-node@v4
+        if: steps.key.outputs.present == 'true'
+        with:
+          node-version: 24
+      - name: RAG evaluation (retrieval, abstention, LLM judge) with quality gate
+        if: steps.key.outputs.present == 'true'
+        working-directory: evals
+        run: npm ci && EVAL_LABEL=ci npm run eval
+      - name: Agent evaluation (30 claims x 3 runs) with quality gate
+        if: steps.key.outputs.present == 'true'
+        working-directory: evals
+        run: RUNS=3 CONCURRENCY=2 npm run eval:agent
+      - name: Playwright end-to-end tests
+        if: steps.key.outputs.present == 'true'
+        working-directory: e2e
+        run: npm ci && npx playwright install --with-deps chromium && npx playwright test
+      - name: Upload reports
+        if: always() && steps.key.outputs.present == 'true'
+        uses: actions/upload-artifact@v4
+        with:
+          name: eval-and-e2e-reports
+          path: |
+            evals/results/
+            e2e/playwright-report/
+            e2e/test-results/
+      - name: Stack logs on failure
+        if: failure() && steps.key.outputs.present == 'true'
+        run: docker compose logs --no-color api agent web | tail -300

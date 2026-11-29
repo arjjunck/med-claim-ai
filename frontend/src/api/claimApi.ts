@@ -10,6 +10,7 @@ export type ClaimResponse = {
   providerName: string;
   riskLevel: "Low" | "Medium" | "High";
   riskReason: string;
+  description?: string | null;
 };
 
 export type ClaimUploadResponse = {

@@ -1,73 +1,21 @@
-# React + TypeScript + Vite
+# MediClaim AI web app (Next.js App Router)
 
-This template provides a minimal setup to get React working in Vite with HMR and some ESLint rules.
+Pages: landing, login, register, dashboard, documents, claims, chat, and **review** (the compliance
+agent's findings with human accept/override).
 
-Currently, two official plugins are available:
+- `app/` - routes. Each page renders a view from `src/views` in the browser only (`ssr: false`):
+  the views were written as a single-page app and read the JWT from `localStorage` while rendering.
+- `app/api/[...path]` and `app/agent/[...path]` - a runtime proxy to the .NET API and the compliance
+  agent. Upstreams come from `API_UPSTREAM` / `AGENT_UPSTREAM` per request, so one image works in Docker
+  Compose and Azure. Bodies are streamed (PDF uploads, server-sent events).
+- `src/api` - typed fetch clients; `src/components` - shared UI.
 
-- [@vitejs/plugin-react](https://github.com/vitejs/vite-plugin-react/blob/main/packages/plugin-react) uses [Oxc](https://oxc.rs)
-- [@vitejs/plugin-react-swc](https://github.com/vitejs/vite-plugin-react/blob/main/packages/plugin-react-swc) uses [SWC](https://swc.rs/)
-
-## React Compiler
-
-The React Compiler is not enabled on this template because of its impact on dev & build performances. To add it, see [this documentation](https://react.dev/learn/react-compiler/installation).
-
-## Expanding the ESLint configuration
-
-If you are developing a production application, we recommend updating the configuration to enable type-aware lint rules:
-
-```js
-export default defineConfig([
-  globalIgnores(['dist']),
-  {
-    files: ['**/*.{ts,tsx}'],
-    extends: [
-      // Other configs...
-
-      // Remove tseslint.configs.recommended and replace with this
-      tseslint.configs.recommendedTypeChecked,
-      // Alternatively, use this for stricter rules
-      tseslint.configs.strictTypeChecked,
-      // Optionally, add this for stylistic rules
-      tseslint.configs.stylisticTypeChecked,
-
-      // Other configs...
-    ],
-    languageOptions: {
-      parserOptions: {
-        project: ['./tsconfig.node.json', './tsconfig.app.json'],
-        tsconfigRootDir: import.meta.dirname,
-      },
-      // other options...
-    },
-  },
-])
+```bash
+npm ci
+API_UPSTREAM=http://localhost:5050 AGENT_UPSTREAM=http://localhost:3001 npm run dev   # http://localhost:3000
+npm run build && npm run typecheck && npm run lint
 ```
 
-You can also install [eslint-plugin-react-x](https://github.com/Rel1cx/eslint-react/tree/main/packages/plugins/eslint-plugin-react-x) and [eslint-plugin-react-dom](https://github.com/Rel1cx/eslint-react/tree/main/packages/plugins/eslint-plugin-react-dom) for React-specific lint rules:
-
-```js
-// eslint.config.js
-import reactX from 'eslint-plugin-react-x'
-import reactDom from 'eslint-plugin-react-dom'
-
-export default defineConfig([
-  globalIgnores(['dist']),
-  {
-    files: ['**/*.{ts,tsx}'],
-    extends: [
-      // Other configs...
-      // Enable lint rules for React
-      reactX.configs['recommended-typescript'],
-      // Enable lint rules for React DOM
-      reactDom.configs.recommended,
-    ],
-    languageOptions: {
-      parserOptions: {
-        project: ['./tsconfig.node.json', './tsconfig.app.json'],
-        tsconfigRootDir: import.meta.dirname,
-      },
-      // other options...
-    },
-  },
-])
-```
+Migrated from Vite + React Router: `src/pages` became `src/views` (a `pages` folder would switch Next.js to
+the Pages Router), `Link to` became `Link href`, `useNavigate` / `useLocation` became `useRouter` /
+`usePathname`, and the nginx proxy became the route-handler proxy.

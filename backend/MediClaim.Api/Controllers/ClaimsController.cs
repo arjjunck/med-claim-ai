@@ -1,3 +1,4 @@
+using Microsoft.AspNetCore.RateLimiting;
 using System.Globalization;
 using System.Security.Claims;
 using CsvHelper;
@@ -27,6 +28,7 @@ public class ClaimsController : ControllerBase
     }
 
     [HttpPost("upload")]
+    [EnableRateLimiting(RateLimitPolicies.Upload)]
     public async Task<IActionResult> Upload(IFormFile file)
     {
         if (file.Length == 0)
@@ -70,7 +72,8 @@ public class ClaimsController : ControllerBase
                 ProcedureCode = row.ProcedureCode,
                 Amount = row.Amount,
                 ClaimDate = DateTime.SpecifyKind(row.ClaimDate, DateTimeKind.Utc),
-                ProviderName = row.ProviderName
+                ProviderName = row.ProviderName,
+                Description = string.IsNullOrWhiteSpace(row.Description) ? null : row.Description.Trim()
             };
 
             var risk = _riskEngine.Analyse(claim, existingClaims.Concat(newClaims).ToList());
@@ -133,7 +136,8 @@ public class ClaimsController : ControllerBase
             claim.ClaimDate,
             claim.ProviderName,
             claim.RiskLevel,
-            claim.RiskReason
+            claim.RiskReason,
+            claim.Description
         );
     }
 
@@ -150,5 +154,7 @@ public class ClaimsController : ControllerBase
         public DateTime ClaimDate { get; set; }
 
         public string ProviderName { get; set; } = string.Empty;
+
+        public string? Description { get; set; }
     }
 }

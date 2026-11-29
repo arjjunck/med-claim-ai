@@ -5,11 +5,17 @@ export type SourceChunk = {
   chunkIndex: number;
   sourcePage: string | null;
   content: string;
+  /** Label the answer uses for this chunk, e.g. "C2". */
+  label: string;
+  /** False when the answer cited nothing and all retrieved chunks are shown instead. */
+  cited: boolean;
 };
 
 export type AskQuestionResponse = {
   answer: string;
   sources: SourceChunk[];
+  /** Stored chat turn id, for feedback. Null when the app abstained. */
+  chatId?: string | null;
 };
 
 export async function askDocumentQuestion(
@@ -36,6 +42,16 @@ export async function askDocumentQuestion(
 
   return (await response.json()) as AskQuestionResponse;
 }
+/** Thumbs up/down on an answer; thumbs-down answers become evaluation candidates. */
+export async function sendFeedback(chatId: string, rating: "up" | "down", token: string) {
+  const response = await fetch(`${API_BASE_URL}/Chat/${chatId}/feedback`, {
+    method: "POST",
+    headers: { Authorization: `Bearer ${token}`, "Content-Type": "application/json" },
+    body: JSON.stringify({ rating }),
+  });
+  if (!response.ok) throw new Error("Unable to save feedback.");
+}
+
 export type ChatHistoryItem = {
   id: string;
   documentId: string;
