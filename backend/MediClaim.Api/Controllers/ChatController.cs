@@ -3,6 +3,7 @@ using System.Diagnostics;
 using System.Security.Claims;
 using MediClaim.Api.Contracts.Chat;
 using MediClaim.Application.Chat;
+using MediClaim.Application.Privacy;
 using MediClaim.Domain.Entities;
 using MediClaim.Infrastructure.Data;
 using MediClaim.Api.Services;
@@ -21,17 +22,20 @@ public class ChatController : ControllerBase
     private readonly AiAnswerService _aiAnswerService;
     private readonly RetrievalPipeline _retrieval;
     private readonly ILogger<ChatController> _logger;
+    private readonly bool _redactPii;
 
     public ChatController(
         MediClaimDbContext db,
         AiAnswerService aiAnswerService,
         RetrievalPipeline retrieval,
-        ILogger<ChatController> logger)
+        ILogger<ChatController> logger,
+        IConfiguration configuration)
     {
         _db = db;
         _aiAnswerService = aiAnswerService;
         _retrieval = retrieval;
         _logger = logger;
+        _redactPii = configuration.GetValue("Privacy:RedactPii", true);
     }
 
     [HttpPost("ask")]
@@ -50,7 +54,10 @@ public class ChatController : ControllerBase
             return NotFound("Document not found.");
         var loadMs = Stopwatch.GetElapsedTime(started).TotalMilliseconds;
 
-        var retrieval = await _retrieval.RetrieveAsync(request.Question, request.DocumentId, HttpContext.RequestAborted);
+        // The question is redacted before it is embedded, sent to the LLM or stored in chat history.
+        var question = _redactPii ? PiiRedactor.Redact(request.Question).Text : request.Question;
+
+        var retrieval = await _retrieval.RetrieveAsync(question, request.DocumentId, HttpContext.RequestAborted);
         var matchedChunks = retrieval.Chunks;
 
         if (matchedChunks.Count == 0)
@@ -64,7 +71,7 @@ public class ChatController : ControllerBase
             ));
         }
 
-        var userMessage = PromptBuilder.BuildUserMessage(request.Question, matchedChunks.Select((chunk, i) =>
+        var userMessage = PromptBuilder.BuildUserMessage(question, matchedChunks.Select((chunk, i) =>
             new ContextChunk(Citations.Label(i + 1), chunk.SourcePage, chunk.Content)));
 
         string answer;
@@ -94,7 +101,7 @@ public class ChatController : ControllerBase
         {
             UserId = userId,
             DocumentId = request.DocumentId,
-            Question = request.Question,
+            Question = question,
             Answer = citations.Answer
         };
 

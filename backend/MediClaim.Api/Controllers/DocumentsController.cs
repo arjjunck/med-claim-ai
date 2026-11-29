@@ -2,6 +2,7 @@ using Microsoft.AspNetCore.RateLimiting;
 using System.Security.Claims;
 using MediClaim.Application.Chat;
 using MediClaim.Application.Documents;
+using MediClaim.Application.Privacy;
 using MediClaim.Domain.Entities;
 using MediClaim.Infrastructure.Data;
 using MediClaim.Infrastructure.Documents;
@@ -58,6 +59,19 @@ public class DocumentsController : ControllerBase
         if (string.IsNullOrWhiteSpace(extractedText))
             return BadRequest("No readable text could be extracted from the PDF.");
 
+        // Redact personal data before anything is chunked, embedded (sent to NVIDIA) or stored.
+        var redactedCount = 0;
+        if (_configuration.GetValue("Privacy:RedactPii", true))
+        {
+            var redaction = PiiRedactor.Redact(extractedText);
+            extractedText = redaction.Text;
+            redactedCount = redaction.Total;
+            if (redactedCount > 0)
+                HttpContext.RequestServices.GetRequiredService<ILogger<DocumentsController>>().LogInformation(
+                    "Redacted {Count} personal data items from upload ({Kinds})",
+                    redactedCount, string.Join(", ", redaction.Counts.Select(kv => $"{kv.Key}={kv.Value}")));
+        }
+
         // "sections" (default): one chunk per numbered section. "fixed": 220-word windows, 40 overlap.
         var chunks = _configuration["Chunking:Strategy"] == "fixed"
             ? _textChunker.ChunkWithPages(extractedText)
@@ -93,6 +107,7 @@ public class DocumentsController : ControllerBase
             document.FileName,
             document.UploadedAt,
             ChunkCount = document.Chunks.Count,
+            RedactedCount = redactedCount,
             Preview = document.Chunks.FirstOrDefault()?.Content
         });
     }
