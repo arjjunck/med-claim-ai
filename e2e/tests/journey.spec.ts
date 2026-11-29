@@ -74,7 +74,9 @@ test("the compliance agent flags an excluded claim and a reviewer accepts it", a
   await page.getByRole("button", { name: "Review", exact: true }).first().click();
   await expect(page.getByText("Flagged").first()).toBeVisible();
   await expect(page.getByText("Policy passages relied on")).toBeVisible();
-  await expect(page.getByText(/approved/i)).toHaveCount(0);
+  // The agent only ever flags or reports no issues. Check the verdicts, not the whole page: cited policy
+  // text may legitimately contain words like "unapproved providers".
+  for (const verdict of await page.getByTestId("verdict").allInnerTexts()) expect(["Flagged", "No issues"]).toContain(verdict.trim());
 
   await page.getByRole("button", { name: "Accept finding" }).click();
   await expect(page.getByText("You accepted the agent's finding.")).toBeVisible();

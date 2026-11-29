@@ -245,9 +245,9 @@ export default function ClaimReviewPage() {
 
 function VerdictBadge({ verdict }: { verdict: "flagged" | "no_issues" }) {
   return verdict === "flagged" ? (
-    <span className="flex items-center gap-1 rounded-full bg-red-100 px-3 py-1 text-xs font-semibold text-red-700"><Flag size={12} /> Flagged</span>
+    <span data-testid="verdict" className="flex items-center gap-1 rounded-full bg-red-100 px-3 py-1 text-xs font-semibold text-red-700"><Flag size={12} /> Flagged</span>
   ) : (
-    <span className="flex items-center gap-1 rounded-full bg-emerald-100 px-3 py-1 text-xs font-semibold text-emerald-700"><CheckCircle2 size={12} /> No issues</span>
+    <span data-testid="verdict" className="flex items-center gap-1 rounded-full bg-emerald-100 px-3 py-1 text-xs font-semibold text-emerald-700"><CheckCircle2 size={12} /> No issues</span>
   );
 }
 
