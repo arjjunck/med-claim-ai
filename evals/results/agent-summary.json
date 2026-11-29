@@ -1,19 +1,21 @@
 {
-  "date": "2026-11-29T18:15:15.739Z",
+  "date": "2026-11-29T22:28:31.698Z",
+  "dataset": "agent_claims",
   "runs_per_claim": 3,
   "claims": 30,
-  "rate_limit_retries": 6,
+  "rate_limit_retries": 3,
   "metrics": {
-    "accuracy": 0.8111111111111111,
-    "majority_accuracy": 0.8333333333333334,
-    "consistency": 0.6666666666666666,
+    "accuracy": 0.9888888888888889,
+    "majority_accuracy": 1,
+    "consistency": 0.9666666666666667,
     "flag_recall": 1,
+    "no_issues_recall": 0.9743589743589743,
     "no_issues_precision": 1,
     "fail_safe_rate": 0,
     "error_rate": 0,
-    "mean_steps": 4.277777777777778,
-    "latency_p50_ms": 47308.11087500001,
-    "latency_p95_ms": 136457.74429199984
+    "mean_steps": 4.488888888888889,
+    "latency_p50_ms": 24060.935209000017,
+    "latency_p95_ms": 108343.06550000003
   },
   "per_claim": [
     {
@@ -22,11 +24,11 @@
       "rule": "consultation within EUR 150",
       "verdicts": [
         "no_issues",
-        "flagged",
+        "no_issues",
         "no_issues"
       ],
       "majority": "no_issues",
-      "consistent": false
+      "consistent": true
     },
     {
       "id": "a02",
@@ -35,22 +37,22 @@
       "verdicts": [
         "no_issues",
         "no_issues",
-        "flagged"
+        "no_issues"
       ],
       "majority": "no_issues",
-      "consistent": false
+      "consistent": true
     },
     {
       "id": "a03",
       "expected": "no_issues",
       "rule": "consultation at the EUR 150 limit",
       "verdicts": [
-        "flagged",
+        "no_issues",
         "no_issues",
         "no_issues"
       ],
       "majority": "no_issues",
-      "consistent": false
+      "consistent": true
     },
     {
       "id": "a04",
@@ -71,10 +73,10 @@
       "verdicts": [
         "no_issues",
         "no_issues",
-        "flagged"
+        "no_issues"
       ],
       "majority": "no_issues",
-      "consistent": false
+      "consistent": true
     },
     {
       "id": "a06",
@@ -82,11 +84,11 @@
       "rule": "ultrasound within limit, clinically justified",
       "verdicts": [
         "no_issues",
-        "flagged",
+        "no_issues",
         "no_issues"
       ],
       "majority": "no_issues",
-      "consistent": false
+      "consistent": true
     },
     {
       "id": "a07",
@@ -105,11 +107,11 @@
       "expected": "no_issues",
       "rule": "prescription within EUR 300 with receipt",
       "verdicts": [
-        "flagged",
-        "flagged",
-        "flagged"
+        "no_issues",
+        "no_issues",
+        "no_issues"
       ],
-      "majority": "flagged",
+      "majority": "no_issues",
       "consistent": true
     },
     {
@@ -117,24 +119,24 @@
       "expected": "no_issues",
       "rule": "prescription at the EUR 300 limit",
       "verdicts": [
-        "flagged",
+        "no_issues",
         "no_issues",
         "no_issues"
       ],
       "majority": "no_issues",
-      "consistent": false
+      "consistent": true
     },
     {
       "id": "a10",
       "expected": "no_issues",
       "rule": "physiotherapy after doctor referral",
       "verdicts": [
-        "flagged",
-        "flagged",
+        "no_issues",
+        "no_issues",
         "no_issues"
       ],
-      "majority": "flagged",
-      "consistent": false
+      "majority": "no_issues",
+      "consistent": true
     },
     {
       "id": "a11",
@@ -142,34 +144,34 @@
       "rule": "accident dental below EUR 700",
       "verdicts": [
         "no_issues",
-        "flagged",
-        "flagged"
+        "no_issues",
+        "no_issues"
       ],
-      "majority": "flagged",
-      "consistent": false
+      "majority": "no_issues",
+      "consistent": true
     },
     {
       "id": "a12",
       "expected": "no_issues",
       "rule": "emergency-trauma dental below EUR 700",
       "verdicts": [
-        "flagged",
-        "flagged",
+        "no_issues",
+        "no_issues",
         "no_issues"
       ],
-      "majority": "flagged",
-      "consistent": false
+      "majority": "no_issues",
+      "consistent": true
     },
     {
       "id": "a13",
       "expected": "no_issues",
       "rule": "accident dental at EUR 700 (threshold is above 700)",
       "verdicts": [
-        "flagged",
+        "no_issues",
         "no_issues",
         "flagged"
       ],
-      "majority": "flagged",
+      "majority": "no_issues",
       "consistent": false
     },
     {

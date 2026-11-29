@@ -1,5 +1,5 @@
 /**
- * Compliance-agent evaluation: 30 labelled claims, each reviewed RUNS times (default 5), because the
+ * Compliance-agent evaluation: labelled claims (30, plus 28 held out), each reviewed RUNS times (default 5), because the
  * agent is an LLM and the same input can produce different verdicts.
  *
  *   npm run eval:agent                       # needs the API (5050) and agent (3001) running
@@ -8,7 +8,8 @@
  *
  * Metrics: accuracy over all runs, majority-vote accuracy per claim, consistency (share of claims
  * whose runs all agree), fail-safe rate (step limit hit), mean steps, latency. Writes
- * results/agent-summary.json and exits 1 when a metric is below thresholds-agent.json.
+ * results/agent-summary.json (or agent-summary-<set>.json) and exits 1 when a metric is below
+ * thresholds-agent.json.
  */
 import { readFile, writeFile, mkdir } from "node:fs/promises";
 import { dirname, join } from "node:path";
