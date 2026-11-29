@@ -31,5 +31,27 @@ export AZURE_PG_USER=... AZURE_PG_PASSWORD=...
 ./infra/azure/deploy.sh deploy       # build + push linux/amd64 images (TAG, default v2.0.0), update Azure, smoke test
 ```
 
+### If `az login` is blocked on your machine
+
+Some tenants (for example university Azure for Students accounts) block the Azure CLI on personal
+devices with a conditional-access policy ("Your sign-in was successful but does not meet the criteria").
+Build the images locally and run the Azure part in **Azure Cloud Shell** (portal.azure.com, the `>_`
+icon, Bash), which is already signed in and has `az`, `jq` and `curl`:
+
+```bash
+# On your machine (Docker, no Azure needed)
+docker login
+./infra/azure/deploy.sh build
+
+# In Cloud Shell
+git clone https://github.com/arjjunck/med-claim-ai && cd med-claim-ai
+read -rsp "NVIDIA key: " NVIDIA_API_KEY; echo; export NVIDIA_API_KEY
+export JWT_KEY="$(openssl rand -base64 48)"
+read -rp "Postgres admin user: " AZURE_PG_USER; read -rsp "Postgres admin password: " AZURE_PG_PASSWORD; echo
+export AZURE_PG_USER AZURE_PG_PASSWORD
+./infra/azure/deploy.sh check
+SKIP_BUILD=1 ./infra/azure/deploy.sh deploy
+```
+
 `check` prints rollback commands with the current images. The database has automatic backups, so a
 point-in-time restore to before the deploy undoes the migrations if needed.
