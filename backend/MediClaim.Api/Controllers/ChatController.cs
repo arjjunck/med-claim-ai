@@ -1,3 +1,4 @@
+using System.Diagnostics;
 using System.Security.Claims;
 using MediClaim.Api.Contracts.Chat;
 using MediClaim.Application.Chat;
@@ -42,12 +43,15 @@ public class ChatController : ControllerBase
     public async Task<ActionResult<AskQuestionResponse>> Ask(AskQuestionRequest request)
     {
         var userId = GetCurrentUserId();
+        double loadMs, embedMs = 0, searchMs = 0, generateMs;
+        var started = Stopwatch.GetTimestamp();
 
         var document = await _db.Documents
             .Include(document => document.Chunks)
             .FirstOrDefaultAsync(document =>
                 document.Id == request.DocumentId &&
                 document.UserId == userId);
+        loadMs = Stopwatch.GetElapsedTime(started).TotalMilliseconds;
 
         if (document is null)
             return NotFound("Document not found.");
@@ -63,8 +67,13 @@ public class ChatController : ControllerBase
         {
             try
             {
+                var embedStarted = Stopwatch.GetTimestamp();
                 var queryEmbedding = await _embeddingService.EmbedAsync(request.Question, EmbeddingInputType.Query);
+                embedMs = Stopwatch.GetElapsedTime(embedStarted).TotalMilliseconds;
+
+                var searchStarted = Stopwatch.GetTimestamp();
                 matchedChunks = await _vectorSearchService.SearchAsync(queryEmbedding, document.Id, topK: 5);
+                searchMs = Stopwatch.GetElapsedTime(searchStarted).TotalMilliseconds;
             }
             catch (HttpRequestException ex)
             {
@@ -89,9 +98,14 @@ public class ChatController : ControllerBase
             $"Chunk {chunk.ChunkIndex}: {chunk.Content}"));
 
         string answer;
+        var generateStarted = Stopwatch.GetTimestamp();
         try
         {
             answer = await _aiAnswerService.GenerateAnswerAsync(request.Question, context);
+            generateMs = Stopwatch.GetElapsedTime(generateStarted).TotalMilliseconds;
+            _logger.LogInformation(
+                "Ask timing: load={LoadMs:F1}ms embed={EmbedMs:F1}ms search={SearchMs:F1}ms generate={GenerateMs:F1}ms chunks={ChunkCount}",
+                loadMs, embedMs, searchMs, generateMs, document.Chunks.Count);
         }
         catch (HttpRequestException ex)
         {
