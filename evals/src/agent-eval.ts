@@ -4,6 +4,7 @@
  *
  *   npm run eval:agent                       # needs the API (5050) and agent (3001) running
  *   RUNS=3 CONCURRENCY=2 npm run eval:agent
+ *   DATASET=agent_claims_holdout npm run eval:agent   # held-out set: measure prompt changes here
  *
  * Metrics: accuracy over all runs, majority-vote accuracy per claim, consistency (share of claims
  * whose runs all agree), fail-safe rate (step limit hit), mean steps, latency. Writes
@@ -21,6 +22,9 @@ const apiUrl = process.env.API_URL ?? "http://localhost:5050";
 const agentUrl = process.env.AGENT_URL ?? "http://localhost:3001";
 const runs = Number(process.env.RUNS ?? 5);
 const concurrency = Number(process.env.CONCURRENCY ?? 3);
+const dataset = process.env.DATASET ?? "agent_claims";
+if (!/^[a-z0-9_]+$/.test(dataset)) throw new Error(`DATASET must be a file name in datasets/ without .jsonl, got "${dataset}"`);
+const summaryFile = dataset === "agent_claims" ? "agent-summary.json" : `agent-summary-${dataset.replace(/^agent_claims_/, "")}.json`;
 // A 503 means the agent's LLM provider was still rate limiting after the agent's own retries. That says
 // nothing about the agent's judgement, so wait and review the claim again (counted in the summary).
 const maxRateLimitRetries = Number(process.env.RATE_LIMIT_RETRIES ?? 4);
@@ -45,7 +49,7 @@ const Review = z.object({ verdict: z.enum(["flagged", "no_issues"]), steps: z.nu
 const csvField = (value: string) => (/[",\n]/.test(value) ? `"${value.replace(/"/g, '""')}"` : value);
 
 async function main() {
-  const lines = (await readFile(join(root, "datasets/agent_claims.jsonl"), "utf8")).split("\n").filter(Boolean);
+  const lines = (await readFile(join(root, `datasets/${dataset}.jsonl`), "utf8")).split("\n").filter(Boolean);
   const claims = lines.map((line) => AgentClaim.parse(JSON.parse(line)));
 
   const api = new MediClaimApi(apiUrl);
@@ -118,9 +122,9 @@ async function main() {
     latency_p95_ms: percentile(results.map((r) => r.latencyMs), 95),
   };
 
-  const summary = { date: new Date().toISOString(), runs_per_claim: runs, claims: claims.length, rate_limit_retries: rateLimitRetries, metrics, per_claim: perClaim };
+  const summary = { date: new Date().toISOString(), dataset, runs_per_claim: runs, claims: claims.length, rate_limit_retries: rateLimitRetries, metrics, per_claim: perClaim };
   await mkdir(join(root, "results"), { recursive: true });
-  await writeFile(join(root, "results/agent-summary.json"), JSON.stringify(summary, null, 2) + "\n");
+  await writeFile(join(root, "results", summaryFile), JSON.stringify(summary, null, 2) + "\n");
 
   console.log("\n| Metric | Value |\n|---|---:|");
   for (const [k, v] of Object.entries(metrics)) console.log(`| ${k} | ${k.endsWith("_ms") ? Math.round(v) : v.toFixed(3)} |`);
