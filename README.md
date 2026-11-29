@@ -1,257 +1,175 @@
 # MediClaim AI
 
-An AI-powered medical document assistant and claim risk analysis platform. Upload insurance policies, ask questions about them and get answers grounded in the document with page-level citations, and analyse claim files for risk, all through a Retrieval-Augmented Generation (RAG) workflow.
+A medical insurance policy assistant and claim compliance reviewer. Upload a policy PDF and ask questions
+with page-cited answers; upload claims and have a tool-calling agent check each one against the policy,
+flagging it for a human reviewer with reasons and the policy passages it relied on. The agent never
+approves a claim.
 
-**Live demo:** https://mediclaim-web.thankfulflower-e7d8ef35.switzerlandnorth.azurecontainerapps.io
+Built as a production-style RAG system: hybrid retrieval with reranking in Postgres, an evaluation
+harness that gates changes, tenant isolation with row-level security, prompt-injection and PII defences,
+background ingestion, tracing, and a NestJS agent service with an MCP server.
 
-> The demo is public. Please use sample documents only (for example `Testing/MediClaim_AI_Test_Policy_Document.pdf` and `Testing/mediclaim_backend_test_claims.csv`) and never upload real medical or personal data.
-
----
-
-## Overview
-
-MediClaim AI combines document management, claims analytics, and AI-assisted document retrieval into a single platform.
-
-The application allows users to:
-
-* Upload medical and insurance policy documents (PDF)
-* Extract, chunk and embed document content automatically
-* Ask questions and get answers grounded in the document, with page citations
-* Upload claim datasets (CSV) and get automated risk assessments
-* View dashboards summarising document and claim activity
+> **Live demo (v1.1.0):** https://mediclaim-web.thankfulflower-e7d8ef35.switzerlandnorth.azurecontainerapps.io
+> The demo still runs the earlier version; everything below runs locally with Docker Compose. Use sample
+> documents only (`Testing/`) and never upload real medical or personal data.
 
 ---
 
-## Technology Stack
+## Architecture
 
-### Frontend
+```mermaid
+flowchart LR
+  B[Browser] --> W[Next.js web<br/>App Router]
+  W -- /api --> A[ASP.NET Core API<br/>.NET 10]
+  W -- /agent --> G[Compliance agent<br/>NestJS + TypeScript]
+  G -- POST /api/search --> A
+  A --> P[(PostgreSQL 17<br/>pgvector halfvec + HNSW<br/>full-text, RLS)]
+  G --> P
+  A --> N[NVIDIA NIM<br/>embeddings, rerank, LLM]
+  G --> N
+  M[MCP client<br/>e.g. Claude Desktop] -- stdio --> G2[MCP server<br/>same tools] --> P
+```
 
-* React
-* TypeScript
-* Vite
-* Tailwind CSS
-* Lucide Icons
+**Question answering:** redact PII -> embed the question (query side) -> hybrid search in one SQL query
+(vector + full-text, Reciprocal Rank Fusion) -> drop chunks beyond the relevance threshold (abstain if
+none remain) -> cross-encoder rerank -> top 5 chunks, tagged as untrusted data -> answer with `[C1]`
+citations -> citations validated against the retrieved set -> stored with chunk ids, model, tokens and
+trace id. Also available as a server-sent-events stream.
 
-### Backend
+**Ingestion:** content hash (dedupe, versioning) -> extract -> redact PII -> chunk by policy section ->
+embed in batches of 32 -> store. Synchronous, or queued in a Postgres-backed job queue for large files.
 
-* ASP.NET Core Web API (.NET 10)
-* Entity Framework Core
-* JWT Authentication
-* REST API Architecture
-
-### AI
-
-* NVIDIA NIM API
-* `nvidia/nemotron-3.5-embed-1b` for embeddings
-* `nvidia/nemotron-3.5-lightning-30b-a3b` for answer generation
-
-### Database
-
-* PostgreSQL
-
-### Document Processing
-
-* PdfPig
-* Custom chunking engine with page tracking
-
-### Deployment
-
-* Docker and Docker Compose
-* nginx (serves the frontend and forwards `/api` to the backend)
-* Azure Container Apps
-* Azure Database for PostgreSQL
+**Claim review:** the agent calls `get_claim`, `find_related_claims` and `search_policy`, then ends with
+`flag_for_review` or `report_no_issues`; Zod validates every call; every call is audited; a human accepts
+or overrides.
 
 ---
 
-## Features
+## Results (measured)
 
-### Authentication
+Only numbers that were measured are listed; how each was measured is in the linked file.
 
-* User Registration
-* User Login
-* JWT Authentication
-* Protected API Endpoints
+**Search performance** (2,000-chunk document, app time per question, [details](docs/benchmarks/pgvector-search.md))
 
-### Document Management
+| | Before (C# cosine over text) | After (pgvector in SQL) |
+|---|---:|---:|
+| Load + search | 369 ms | 15 ms |
+| Data sent from Postgres | 54 MB | 9 kB |
 
-* PDF Upload
-* Text Extraction
-* Automatic Chunking
-* Document Library
-* Document Preview
-* Chunk Inspection
+**Retrieval quality** (evaluation harness, 43 answerable questions, [details](docs/benchmarks/retrieval-quality.md))
 
-### Claim Analysis
+| Configuration | recall@1 | recall@3 | MRR |
+|---|---:|---:|---:|
+| Vector only (v1.1.0 + query fix) | 0.884 | 1.000 | 0.942 |
+| Hybrid search (RRF) | 0.837 | 1.000 | 0.919 |
+| Section chunking + hybrid | 0.860 | 1.000 | 0.926 |
+| Section chunking + hybrid + rerank | 1.000 | 1.000 | 1.000 |
 
-* CSV Upload
-* Risk Classification
-* Rule-Based Risk Engine
-* High / Medium / Low Risk Detection
-* Claim Dashboard Metrics
+Off-topic questions retrieve no sources in every configuration (relevance threshold,
+[calibration](docs/benchmarks/relevance-threshold.md)). The test document is small (3 pages), so 1.000 is
+a ceiling, not proof of perfection. LLM-judged answer correctness and faithfulness have not been
+published yet: see [evals](evals/README.md) to run them.
 
-### AI Assistant
+**Compliance agent:** see [`evals/results/agent-summary.json`](evals/results/agent-summary.json) (30
+labelled claims, several runs each: accuracy, majority accuracy, consistency, flag recall).
 
-* Document-Based Question Answering
-* Embedding-Based Retrieval
-* Page-Level Source Citations
-* Chat History Storage
-* Keyword Search Fallback
-
-### Dashboard
-
-* Document Statistics
-* Claim Statistics
-* Risk Monitoring
-* Activity Overview
+**Tenant isolation:** integration tests on a real Postgres prove tenant B cannot read, search or write
+tenant A's data; removing the protection makes them fail.
 
 ---
 
-## How It Works
+## Engineering decisions
 
-**When a PDF is uploaded**
+| ADR | Decision |
+|---|---|
+| [0001](docs/adr/0001-pgvector-halfvec-over-a-vector-database.md) | pgvector `halfvec(2048)` + HNSW instead of a vector database |
+| [0002](docs/adr/0002-hybrid-search-rrf-and-reranking.md) | Hybrid search with RRF, then cross-encoder reranking |
+| [0003](docs/adr/0003-nestjs-agent-service-alongside-dotnet.md) | NestJS agent service next to the .NET API |
+| [0004](docs/adr/0004-postgres-row-level-security-for-tenancy.md) | Tenant isolation with Postgres row-level security |
+| [0005](docs/adr/0005-agent-flags-never-approves.md) | The agent flags or reports no issues; it never approves |
+| [0006](docs/adr/0006-postgres-job-queue.md) | Postgres-backed ingestion queue (SQS later) |
 
-User uploads PDF
-↓
-Text extracted page by page
-↓
-Split into overlapping chunks, each tagged with its page(s)
-↓
-Each chunk embedded with NVIDIA Nemotron
-↓
-Chunks and embeddings stored in PostgreSQL
-
-**When a question is asked**
-
-Question embedded with NVIDIA Nemotron
-↓
-Most similar chunks retrieved (cosine similarity)
-↓
-Answer generated from those chunks only
-↓
-Answer shown with its source pages
+Built with Claude Code from [specs](docs/specs/); what went wrong and how it was caught is in the
+[engineering log](docs/engineering-log.md).
 
 ---
 
-## Database Components
+## Production concerns
 
-### Users
-
-Stores authenticated users.
-
-### Documents
-
-Stores uploaded PDF metadata.
-
-### Document Chunks
-
-Stores chunked document content, page numbers and embeddings.
-
-### Claims
-
-Stores uploaded claim records and risk classifications.
-
-### Chat History
-
-Stores document-specific conversations.
+| Concern | How it is handled |
+|---|---|
+| Access control | JWT auth; Postgres row-level security per organisation (`SET ROLE` + `app.current_tenant`) |
+| Prompt injection | Retrieved text wrapped in tagged blocks, tag look-alikes escaped, system prompt marks it untrusted; the agent has no write tool; injection test PDF in the eval set |
+| Sensitive data | Emails, phones, IBANs, cards, PPS numbers and dates of birth redacted before embedding, storage, logging and the LLM; monitoring sends no request bodies |
+| Freshness | Content hash dedupe, document versions, delete endpoint that removes chunks and chat history |
+| Latency | Ranking in SQL, HNSW, per-phase timing, streaming answers (SSE) |
+| Cost | Relevance threshold abstains without calling the LLM; dedupe skips re-embedding; tokens stored per answer; rate limits |
+| Observability | OpenTelemetry traces (`rag.retrieve`, `rag.generate` with GenAI conventions, HTTP, SQL), OTLP export (Langfuse, Jaeger...), Sentry |
+| Feedback | Thumbs up/down per answer; thumbs-down answers export as draft eval questions |
+| Model updates | Embedding model stored per chunk; evaluation gates before switching |
+| Ingestion at scale | Job queue with `SKIP LOCKED`, retries with backoff and jitter, batches of 32 |
+| Resilience | `IHttpClientFactory` + standard resilience handler (retries, timeouts, circuit breaker) |
 
 ---
 
-## Live Deployment
+## Repository
 
-Hosted on Azure (Switzerland North) using Azure for Students:
-
-* **Frontend:** Azure Container Apps running `arjjunck/mediclaim-web` (public HTTPS). nginx serves the React app and forwards `/api` to the API.
-* **API:** Azure Container Apps running `arjjunck/mediclaim-api`, internal only, and scales to zero when idle.
-* **Database:** Azure Database for PostgreSQL Flexible Server (B1ms).
-
-The first request after a quiet period can take a few seconds while the API starts up.
+| Path | |
+|---|---|
+| `backend/` | ASP.NET Core API (.NET 10, EF Core 9, Npgsql, pgvector); `MediClaim.Tests` (unit), `MediClaim.IntegrationTests` (Testcontainers) |
+| `services/compliance-agent/` | NestJS agent, OpenAPI at `/agent/docs`, MCP server ([README](services/compliance-agent/README.md)) |
+| `frontend/` | Next.js App Router web app, including the claim review screen ([README](frontend/README.md)) |
+| `evals/` | RAG and agent evaluation harness ([README](evals/README.md)) |
+| `e2e/` | Playwright end-to-end tests |
+| `infra/terraform/` | AWS: ECS Fargate, RDS PostgreSQL, S3, SQS, CloudWatch ([README](infra/terraform/README.md)) |
+| `docs/` | ADRs, specs, benchmarks, engineering log |
 
 ---
 
 ## Running with Docker
 
-Requires Docker Desktop (or another Docker engine with Compose) and an NVIDIA API key from [build.nvidia.com](https://build.nvidia.com).
+Requires Docker and an NVIDIA API key from [build.nvidia.com](https://build.nvidia.com).
 
 ```bash
-cp .env.example .env   # then fill in NVIDIA_API_KEY, JWT_KEY and POSTGRES_PASSWORD
+cp .env.example .env   # fill in NVIDIA_API_KEY, JWT_KEY and POSTGRES_PASSWORD
 docker compose up --build
 ```
 
-* App: http://localhost:8080
-* API (direct): http://localhost:5050
+- App: http://localhost:8080
+- API: http://localhost:5050 (Swagger in Development)
+- Compliance agent: http://localhost:3001/agent/docs
 
-This starts three containers: PostgreSQL, the ASP.NET Core API, and the React frontend served by nginx. Database migrations run automatically when the API starts, and data is kept in the `db-data` volume.
+Migrations run when the API starts. Optional settings in `.env` (all off when empty): `SENTRY_DSN`,
+`NEXT_PUBLIC_SENTRY_DSN`, `NEXT_PUBLIC_POSTHOG_KEY`, `OTEL_EXPORTER_OTLP_ENDPOINT` and
+`OTEL_EXPORTER_OTLP_HEADERS` (for Langfuse: `https://cloud.langfuse.com/api/public/otel` with
+`Authorization=Basic <base64 public:secret>`; Langfuse accepts HTTP/protobuf only).
 
-To use the published images instead of building them: `docker compose pull && docker compose up`.
+## Tests and evaluations
+
+```bash
+cd backend && dotnet test                       # unit + integration (needs Docker for Testcontainers)
+cd services/compliance-agent && npm ci && npm test
+cd evals && npm ci && npm run eval -- --no-judge   # retrieval; NVIDIA_API_KEY=... npm run eval for the judge
+cd evals && npm run eval:agent                     # agent: 30 claims x RUNS
+cd e2e && npm ci && npx playwright install chromium && npx playwright test
+```
+
+CI (GitHub Actions) runs builds, tests, lint, audits, Docker builds and Terraform validation on every
+push; with the `NVIDIA_API_KEY` secret it also runs both evaluations with quality gates and Playwright.
 
 ---
 
-## Running Locally (without Docker)
+## Deployment
 
-Requires the .NET 10 SDK, Node.js 24, a local PostgreSQL database and an NVIDIA API key.
-
-**Backend**
-
-```bash
-cd backend
-dotnet user-secrets set "OpenAI:ApiKey" "YOUR_NVIDIA_KEY" --project MediClaim.Api
-dotnet ef database update --project MediClaim.Infrastructure --startup-project MediClaim.Api
-dotnet run --project MediClaim.Api
-```
-
-The API runs on http://localhost:5283. Set your database connection in `backend/MediClaim.Api/appsettings.Development.json`.
-
-**Frontend**
-
-```bash
-cd frontend
-npm install
-npm run dev
-```
-
-The app runs on http://localhost:5173 and calls the API at http://localhost:5283/api.
-
-**Tests**
-
-```bash
-cd backend
-dotnet test
-```
+- **Azure (live demo, v1.1.0):** Azure Container Apps (web, API) and Azure Database for PostgreSQL
+  Flexible Server. Before deploying this version: allow-list the `vector` extension
+  (`azure.extensions`), add a container app for the agent, and set the new environment variables.
+- **AWS:** Terraform in `infra/terraform` (validated, not applied); see its README for cost and the
+  deploy, record, destroy steps.
 
 ---
 
-## Project Status
-
-### Version
-
-v1.1.0
-
-### Implemented
-
-* Authentication System
-* PostgreSQL Integration
-* Document Upload Pipeline
-* PDF Processing
-* Chunk Storage
-* Document Library
-* Claim Analysis Engine
-* Dashboard Analytics
-* Chat System
-* RAG Workflow
-* Embedding-based retrieval (NVIDIA Nemotron)
-* Page-level source citations
-* Docker support (images on Docker Hub)
-* Azure deployment (Container Apps + PostgreSQL)
-
-### Planned Improvements
-
-* Move similarity search into the database with pgvector (it is currently calculated in the API)
-* Evaluation framework to measure answer accuracy
-* CI pipeline with GitHub Actions (tests and Docker image builds)
-
----
-
-## Screenshots
+## Screenshots (v1.1.0)
 
 * Login Page
   <img width="1912" height="944" alt="image" src="https://github.com/user-attachments/assets/6b380068-e96b-43d7-821d-168485c2283e" />
@@ -272,18 +190,13 @@ v1.1.0
 
 ## Disclaimer
 
-This project is intended for educational, research, and portfolio purposes. It does not replace professional medical, legal, insurance, or claims review processes. AI-generated answers can be wrong, so always check them against the source document.
-
-Do not upload real medical, insurance or personal data to the live demo.
-
----
+This project is intended for educational, research, and portfolio purposes. It does not replace
+professional medical, legal, insurance, or claims review processes. AI-generated answers and agent
+findings can be wrong; always check them against the source document. Do not upload real medical,
+insurance or personal data to the live demo.
 
 ## Author
 
-**Arjun Krishna Krishnakumar**
-
-* GitHub: [@arjjunck](https://github.com/arjjunck)
-
-Developed as part of an AI and Business Analytics portfolio project.
+**Arjun Krishna Krishnakumar** · GitHub: [@arjjunck](https://github.com/arjjunck)
 
 MediClaim AI © 2026
