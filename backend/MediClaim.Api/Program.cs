@@ -14,6 +14,8 @@ var builder = WebApplication.CreateBuilder(args);
 
 // Add controllers
 builder.Services.AddControllers();
+builder.Services.AddHttpContextAccessor();
+builder.Services.AddScoped<MediClaim.Infrastructure.Tenancy.ITenantContext, MediClaim.Api.Services.HttpTenantContext>();
 builder.Services.AddInfrastructure(builder.Configuration);
 builder.Services.Configure<MediClaim.Infrastructure.Search.RetrievalOptions>(
     builder.Configuration.GetSection(MediClaim.Infrastructure.Search.RetrievalOptions.SectionName));
@@ -132,8 +134,10 @@ app.UseForwardedHeaders();
 // Apply EF Core migrations on startup when enabled (used by Docker)
 if (app.Configuration.GetValue<bool>("Database:MigrateOnStartup"))
 {
-    using var scope = app.Services.CreateScope();
-    scope.ServiceProvider.GetRequiredService<MediClaimDbContext>().Database.Migrate();
+    // Migrations run as the owner, without the tenant interceptors (DDL is not subject to RLS).
+    using var maintenance = DependencyInjection.CreateMaintenanceContext(
+        app.Configuration.GetConnectionString("DefaultConnection"));
+    maintenance.Database.Migrate();
 }
 
 if (app.Environment.IsDevelopment())

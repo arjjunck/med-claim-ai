@@ -2,9 +2,11 @@ using Pgvector;
 
 namespace MediClaim.Domain.Entities;
 
-public class DocumentChunk
+public class DocumentChunk : ITenantOwned
 {
     public Guid Id { get; set; } = Guid.NewGuid();
+
+    public Guid OrganisationId { get; set; }
 
     public Guid DocumentId { get; set; }
 

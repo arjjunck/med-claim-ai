@@ -10,6 +10,7 @@ public class MediClaimDbContext : DbContext
     {
     }
 
+    public DbSet<Organisation> Organisations => Set<Organisation>();
     public DbSet<AppUser> Users => Set<AppUser>();
     public DbSet<UploadedDocument> Documents => Set<UploadedDocument>();
     public DbSet<DocumentChunk> DocumentChunks => Set<DocumentChunk>();
@@ -20,10 +21,27 @@ public class MediClaimDbContext : DbContext
     {
         base.OnModelCreating(modelBuilder);
 
+        // Every tenant-owned table: indexed OrganisationId with a foreign key. Row-level security policies
+        // on these tables are created in the AddOrganisationsAndRowLevelSecurity migration.
+        foreach (var type in new[] { typeof(UploadedDocument), typeof(DocumentChunk), typeof(ClaimRecord), typeof(ChatHistory) })
+        {
+            modelBuilder.Entity(type).HasIndex(nameof(ITenantOwned.OrganisationId));
+            modelBuilder.Entity(type).HasOne(typeof(Organisation)).WithMany()
+                .HasForeignKey(nameof(ITenantOwned.OrganisationId)).OnDelete(DeleteBehavior.Restrict);
+        }
+
         modelBuilder.HasPostgresExtension("vector");
+
+        modelBuilder.Entity<Organisation>(entity =>
+        {
+            entity.ToTable("Organisations");
+            entity.HasKey(o => o.Id);
+            entity.Property(o => o.Name).HasMaxLength(200).IsRequired();
+        });
 
         modelBuilder.Entity<AppUser>(entity =>
         {
+            entity.HasOne<Organisation>().WithMany().HasForeignKey(u => u.OrganisationId).OnDelete(DeleteBehavior.Restrict);
             entity.ToTable("Users");
             entity.HasKey(u => u.Id);
             entity.HasIndex(u => u.Email).IsUnique();

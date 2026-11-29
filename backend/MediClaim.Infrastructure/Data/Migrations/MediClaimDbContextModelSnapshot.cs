@@ -43,6 +43,9 @@ namespace MediClaim.Infrastructure.Data.Migrations
                         .HasMaxLength(150)
                         .HasColumnType("character varying(150)");
 
+                    b.Property<Guid>("OrganisationId")
+                        .HasColumnType("uuid");
+
                     b.Property<string>("PasswordHash")
                         .IsRequired()
                         .HasColumnType("text");
@@ -51,6 +54,8 @@ namespace MediClaim.Infrastructure.Data.Migrations
 
                     b.HasIndex("Email")
                         .IsUnique();
+
+                    b.HasIndex("OrganisationId");
 
                     b.ToTable("Users", (string)null);
                 });
@@ -71,6 +76,9 @@ namespace MediClaim.Infrastructure.Data.Migrations
                     b.Property<Guid?>("DocumentId")
                         .HasColumnType("uuid");
 
+                    b.Property<Guid>("OrganisationId")
+                        .HasColumnType("uuid");
+
                     b.Property<string>("Question")
                         .IsRequired()
                         .HasColumnType("text");
@@ -79,6 +87,8 @@ namespace MediClaim.Infrastructure.Data.Migrations
                         .HasColumnType("uuid");
 
                     b.HasKey("Id");
+
+                    b.HasIndex("OrganisationId");
 
                     b.ToTable("ChatHistory", (string)null);
                 });
@@ -103,6 +113,9 @@ namespace MediClaim.Infrastructure.Data.Migrations
 
                     b.Property<DateTime>("CreatedAt")
                         .HasColumnType("timestamp with time zone");
+
+                    b.Property<Guid>("OrganisationId")
+                        .HasColumnType("uuid");
 
                     b.Property<string>("PatientReference")
                         .IsRequired()
@@ -133,6 +146,8 @@ namespace MediClaim.Infrastructure.Data.Migrations
 
                     b.HasKey("Id");
 
+                    b.HasIndex("OrganisationId");
+
                     b.ToTable("Claims", (string)null);
                 });
 
@@ -155,6 +170,9 @@ namespace MediClaim.Infrastructure.Data.Migrations
                     b.Property<HalfVector>("Embedding")
                         .HasColumnType("halfvec(2048)");
 
+                    b.Property<Guid>("OrganisationId")
+                        .HasColumnType("uuid");
+
                     b.Property<string>("SourcePage")
                         .HasMaxLength(50)
                         .HasColumnType("character varying(50)");
@@ -168,7 +186,28 @@ namespace MediClaim.Infrastructure.Data.Migrations
                     NpgsqlIndexBuilderExtensions.HasMethod(b.HasIndex("Embedding"), "hnsw");
                     NpgsqlIndexBuilderExtensions.HasOperators(b.HasIndex("Embedding"), new[] { "halfvec_cosine_ops" });
 
+                    b.HasIndex("OrganisationId");
+
                     b.ToTable("DocumentChunks", (string)null);
+                });
+
+            modelBuilder.Entity("MediClaim.Domain.Entities.Organisation", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<string>("Name")
+                        .IsRequired()
+                        .HasMaxLength(200)
+                        .HasColumnType("character varying(200)");
+
+                    b.HasKey("Id");
+
+                    b.ToTable("Organisations", (string)null);
                 });
 
             modelBuilder.Entity("MediClaim.Domain.Entities.UploadedDocument", b =>
@@ -187,6 +226,9 @@ namespace MediClaim.Infrastructure.Data.Migrations
                         .HasMaxLength(300)
                         .HasColumnType("character varying(300)");
 
+                    b.Property<Guid>("OrganisationId")
+                        .HasColumnType("uuid");
+
                     b.Property<DateTime>("UploadedAt")
                         .HasColumnType("timestamp with time zone");
 
@@ -195,7 +237,36 @@ namespace MediClaim.Infrastructure.Data.Migrations
 
                     b.HasKey("Id");
 
+                    b.HasIndex("OrganisationId");
+
                     b.ToTable("Documents", (string)null);
+                });
+
+            modelBuilder.Entity("MediClaim.Domain.Entities.AppUser", b =>
+                {
+                    b.HasOne("MediClaim.Domain.Entities.Organisation", null)
+                        .WithMany()
+                        .HasForeignKey("OrganisationId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("MediClaim.Domain.Entities.ChatHistory", b =>
+                {
+                    b.HasOne("MediClaim.Domain.Entities.Organisation", null)
+                        .WithMany()
+                        .HasForeignKey("OrganisationId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("MediClaim.Domain.Entities.ClaimRecord", b =>
+                {
+                    b.HasOne("MediClaim.Domain.Entities.Organisation", null)
+                        .WithMany()
+                        .HasForeignKey("OrganisationId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
                 });
 
             modelBuilder.Entity("MediClaim.Domain.Entities.DocumentChunk", b =>
@@ -206,7 +277,22 @@ namespace MediClaim.Infrastructure.Data.Migrations
                         .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired();
 
+                    b.HasOne("MediClaim.Domain.Entities.Organisation", null)
+                        .WithMany()
+                        .HasForeignKey("OrganisationId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
                     b.Navigation("Document");
+                });
+
+            modelBuilder.Entity("MediClaim.Domain.Entities.UploadedDocument", b =>
+                {
+                    b.HasOne("MediClaim.Domain.Entities.Organisation", null)
+                        .WithMany()
+                        .HasForeignKey("OrganisationId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
                 });
 
             modelBuilder.Entity("MediClaim.Domain.Entities.UploadedDocument", b =>

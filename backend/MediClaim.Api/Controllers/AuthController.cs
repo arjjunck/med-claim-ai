@@ -41,8 +41,19 @@ public class AuthController : ControllerBase
             return BadRequest("Email is already registered.");
         }
 
+        // Each registration creates its own organisation (tenant). Inviting users into an existing
+        // organisation is not implemented yet.
+        var organisation = new Organisation
+        {
+            Name = string.IsNullOrWhiteSpace(request.OrganisationName)
+                ? $"{request.FullName.Trim()}'s organisation"
+                : request.OrganisationName.Trim()
+        };
+        _db.Organisations.Add(organisation);
+
         var user = new AppUser
         {
+            OrganisationId = organisation.Id,
             FullName = request.FullName.Trim(),
             Email = email,
             PasswordHash = _passwordService.Hash(request.Password)
