@@ -1,3 +1,4 @@
+using MediClaim.Api;
 using Microsoft.OpenApi; 
 using MediClaim.Infrastructure;
 using System.Text;
@@ -102,7 +103,22 @@ builder.Services.AddCors(options =>
     });
 });
 
+builder.Services.AddMediClaimRateLimiting(builder.Configuration);
+
+// Behind nginx / Azure Container Apps ingress the client IP arrives in X-Forwarded-For.
+// Trust exactly one proxy hop so per-IP limits see the real client, not the proxy.
+builder.Services.Configure<Microsoft.AspNetCore.Builder.ForwardedHeadersOptions>(options =>
+{
+    options.ForwardedHeaders = Microsoft.AspNetCore.HttpOverrides.ForwardedHeaders.XForwardedFor |
+                               Microsoft.AspNetCore.HttpOverrides.ForwardedHeaders.XForwardedProto;
+    options.ForwardLimit = 1;
+    options.KnownIPNetworks.Clear();
+    options.KnownProxies.Clear();
+});
+
 var app = builder.Build();
+
+app.UseForwardedHeaders();
 
 // Apply EF Core migrations on startup when enabled (used by Docker)
 if (app.Configuration.GetValue<bool>("Database:MigrateOnStartup"))
@@ -124,6 +140,8 @@ app.UseCors("ReactClient");
 app.UseAuthentication();
 
 app.UseAuthorization();
+
+app.UseRateLimiter();
 
 app.MapControllers();
 

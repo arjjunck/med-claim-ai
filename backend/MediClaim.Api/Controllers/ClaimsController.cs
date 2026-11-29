@@ -1,3 +1,4 @@
+using Microsoft.AspNetCore.RateLimiting;
 using System.Globalization;
 using System.Security.Claims;
 using CsvHelper;
@@ -27,6 +28,7 @@ public class ClaimsController : ControllerBase
     }
 
     [HttpPost("upload")]
+    [EnableRateLimiting(RateLimitPolicies.Upload)]
     public async Task<IActionResult> Upload(IFormFile file)
     {
         if (file.Length == 0)

@@ -1,3 +1,4 @@
+using Microsoft.AspNetCore.RateLimiting;
 using System.Diagnostics;
 using System.Security.Claims;
 using MediClaim.Api.Contracts.Chat;
@@ -44,6 +45,7 @@ public class ChatController : ControllerBase
     }
 
     [HttpPost("ask")]
+    [EnableRateLimiting(RateLimitPolicies.Ai)]
     public async Task<ActionResult<AskQuestionResponse>> Ask(AskQuestionRequest request)
     {
         var userId = GetCurrentUserId();

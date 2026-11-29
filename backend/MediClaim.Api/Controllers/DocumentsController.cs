@@ -1,3 +1,4 @@
+using Microsoft.AspNetCore.RateLimiting;
 using System.Security.Claims;
 using MediClaim.Application.Chat;
 using MediClaim.Application.Documents;
@@ -33,6 +34,7 @@ public class DocumentsController : ControllerBase
     }
 
     [HttpPost("upload")]
+    [EnableRateLimiting(RateLimitPolicies.Upload)]
     public async Task<IActionResult> Upload(IFormFile file)
     {
         if (file.Length == 0)
