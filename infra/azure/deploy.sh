@@ -1,8 +1,12 @@
 #!/usr/bin/env bash
 # Deploys the current version to the existing Azure demo (Container Apps + PostgreSQL Flexible Server).
 #
+#   ./infra/azure/deploy.sh build     # build + push the images only (needs Docker, not Azure)
 #   ./infra/azure/deploy.sh check     # read-only: find the resources, print what would change
 #   ./infra/azure/deploy.sh deploy    # build + push images, then update Azure
+#
+# Where az cannot sign in locally (for example a university tenant that blocks the Azure CLI on personal
+# devices), run "build" locally and "check" / "deploy" with SKIP_BUILD=1 in Azure Cloud Shell.
 #
 # Needs: az login, docker login (Docker Hub), and these variables (for example: set -a; source .env; set +a):
 #   NVIDIA_API_KEY      the NVIDIA key (the agent calls the LLM itself)
@@ -27,6 +31,19 @@ ROOT="$(cd "$(dirname "$0")/../.." && pwd)"
 
 say() { printf '\n== %s\n' "$*"; }
 die() { printf 'ERROR: %s\n' "$*" >&2; exit 1; }
+
+build_images() {
+  say "Building and pushing linux/amd64 images ($TAG)"
+  docker buildx build --platform linux/amd64 -t "$HUB/mediclaim-api:$TAG" --push "$ROOT/backend"
+  docker buildx build --platform linux/amd64 -t "$HUB/mediclaim-agent:$TAG" --push "$ROOT/services/compliance-agent"
+  docker buildx build --platform linux/amd64 -t "$HUB/mediclaim-web:$TAG" \
+    --build-arg NEXT_PUBLIC_SENTRY_DSN="${NEXT_PUBLIC_SENTRY_DSN:-}" \
+    --build-arg NEXT_PUBLIC_POSTHOG_KEY="${NEXT_PUBLIC_POSTHOG_KEY:-}" \
+    --build-arg NEXT_PUBLIC_POSTHOG_HOST="${NEXT_PUBLIC_POSTHOG_HOST:-https://eu.i.posthog.com}" \
+    --push "$ROOT/frontend"
+}
+
+if [ "$MODE" = "build" ]; then build_images; say "Images pushed: $HUB/mediclaim-{api,agent,web}:$TAG"; exit 0; fi
 
 say "Finding resources"
 az account show --query name -o tsv >/dev/null 2>&1 || die "Not signed in to Azure: run az login"
@@ -67,16 +84,7 @@ case "${PG_VERSION%%.*}" in 1[3-9]) ;; *) die "pgvector halfvec needs PostgreSQL
 
 for v in NVIDIA_API_KEY JWT_KEY AZURE_PG_USER AZURE_PG_PASSWORD; do [ -n "${!v:-}" ] || die "$v is not set"; done
 
-if [ "${SKIP_BUILD:-}" != "1" ]; then
-  say "Building and pushing linux/amd64 images ($TAG)"
-  docker buildx build --platform linux/amd64 -t "$HUB/mediclaim-api:$TAG" --push "$ROOT/backend"
-  docker buildx build --platform linux/amd64 -t "$HUB/mediclaim-agent:$TAG" --push "$ROOT/services/compliance-agent"
-  docker buildx build --platform linux/amd64 -t "$HUB/mediclaim-web:$TAG" \
-    --build-arg NEXT_PUBLIC_SENTRY_DSN="${NEXT_PUBLIC_SENTRY_DSN:-}" \
-    --build-arg NEXT_PUBLIC_POSTHOG_KEY="${NEXT_PUBLIC_POSTHOG_KEY:-}" \
-    --build-arg NEXT_PUBLIC_POSTHOG_HOST="${NEXT_PUBLIC_POSTHOG_HOST:-https://eu.i.posthog.com}" \
-    --push "$ROOT/frontend"
-fi
+[ "${SKIP_BUILD:-}" = "1" ] || build_images
 
 say "PostgreSQL: allow-list the vector extension"
 if ! tr ',' '\n' <<<"$EXTENSIONS" | grep -qix 'vector'; then
