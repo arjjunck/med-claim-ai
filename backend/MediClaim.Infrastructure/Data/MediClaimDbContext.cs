@@ -56,6 +56,11 @@ public class MediClaimDbContext : DbContext
             entity.HasKey(d => d.Id);
             entity.Property(d => d.FileName).HasMaxLength(300).IsRequired();
             entity.Property(d => d.DocumentType).HasMaxLength(50).IsRequired();
+            entity.Property(d => d.ContentHash).HasMaxLength(64);
+            entity.Property(d => d.IsActive).HasDefaultValue(true);
+            entity.Property(d => d.Version).HasDefaultValue(1);
+            entity.HasIndex(d => new { d.OrganisationId, d.ContentHash });
+            entity.HasIndex(d => new { d.OrganisationId, d.FileName });
             entity.HasMany(d => d.Chunks)
                   .WithOne(c => c.Document)
                   .HasForeignKey(c => c.DocumentId)
@@ -68,6 +73,7 @@ public class MediClaimDbContext : DbContext
             entity.HasKey(c => c.Id);
             entity.Property(c => c.Content).IsRequired();
             entity.Property(c => c.SourcePage).HasMaxLength(50);
+            entity.Property(c => c.EmbeddingModel).HasMaxLength(200);
             entity.Property(c => c.Embedding).HasColumnType("halfvec(2048)");
             // Nemotron returns 2048 dimensions. HNSW on `vector` stops at 2000, so we store
             // 16-bit halfvec (HNSW limit 4000). Approximate nearest-neighbour index for <=>.

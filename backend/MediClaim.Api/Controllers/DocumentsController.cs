@@ -53,8 +53,20 @@ public class DocumentsController : ControllerBase
 
         var userId = Guid.Parse(userIdValue);
 
-        await using var stream = file.OpenReadStream();
-        var extractedText = _pdfTextExtractor.ExtractText(stream);
+        await using var buffer = new MemoryStream();
+        await file.CopyToAsync(buffer);
+        var contentHash = Convert.ToHexString(System.Security.Cryptography.SHA256.HashData(buffer.ToArray())).ToLowerInvariant();
+
+        // Same file already uploaded (and still active): return it instead of extracting and embedding again.
+        var existing = await _db.Documents
+            .Where(d => d.UserId == userId && d.ContentHash == contentHash && d.IsActive)
+            .Select(d => new { d.Id, d.FileName, d.UploadedAt, d.Version, ChunkCount = d.Chunks.Count })
+            .FirstOrDefaultAsync();
+        if (existing is not null)
+            return Ok(new { existing.Id, existing.FileName, existing.UploadedAt, existing.ChunkCount, existing.Version, Duplicate = true, RedactedCount = 0, Preview = (string?)null });
+
+        buffer.Position = 0;
+        var extractedText = _pdfTextExtractor.ExtractText(buffer);
 
         if (string.IsNullOrWhiteSpace(extractedText))
             return BadRequest("No readable text could be extracted from the PDF.");
@@ -84,17 +96,29 @@ public class DocumentsController : ControllerBase
         // Generate embeddings for all chunks in one batch call
         var embeddings = await _embeddingService.EmbedBatchAsync(chunks.Select(c => c.Content).ToList(), EmbeddingInputType.Passage);
 
+        // A changed file with the same name becomes the next version; older versions stop being listed.
+        var previousVersions = await _db.Documents
+            .Where(d => d.UserId == userId && d.FileName == file.FileName && d.IsActive)
+            .ToListAsync();
+        var version = await _db.Documents
+            .Where(d => d.UserId == userId && d.FileName == file.FileName)
+            .Select(d => (int?)d.Version).MaxAsync() is { } max ? max + 1 : 1;
+        previousVersions.ForEach(d => d.IsActive = false);
+
         var document = new UploadedDocument
         {
             UserId = userId,
             FileName = file.FileName,
+            ContentHash = contentHash,
+            Version = version,
             DocumentType = "Policy",
             Chunks = chunks.Select((chunk, index) => new DocumentChunk
             {
                 ChunkIndex = index + 1,
                 Content = chunk.Content,
                 SourcePage = chunk.SourcePage ?? "Unknown",
-                Embedding = new Pgvector.HalfVector(embeddings[index].Select(v => (Half)v).ToArray())
+                Embedding = new Pgvector.HalfVector(embeddings[index].Select(v => (Half)v).ToArray()),
+                EmbeddingModel = _embeddingService.Model
             }).ToList()
         };
 
@@ -107,13 +131,53 @@ public class DocumentsController : ControllerBase
             document.FileName,
             document.UploadedAt,
             ChunkCount = document.Chunks.Count,
+            document.Version,
+            Duplicate = false,
+            ReplacedVersions = previousVersions.Count,
             RedactedCount = redactedCount,
             Preview = document.Chunks.FirstOrDefault()?.Content
         });
     }
 
+    /// <summary>
+    /// Deletes a document, its chunks (cascade) and its chat history. Removing the chunks is what stops the
+    /// content being retrieved again (right to erasure, and freshness when a policy is withdrawn).
+    /// </summary>
+    [HttpDelete("{id:guid}")]
+    public async Task<IActionResult> DeleteDocument(Guid id)
+    {
+        var userIdValue = User.FindFirstValue(ClaimTypes.NameIdentifier);
+        if (string.IsNullOrWhiteSpace(userIdValue))
+            return Unauthorized("User ID was not found in token.");
+        var userId = Guid.Parse(userIdValue);
+
+        var document = await _db.Documents.FirstOrDefaultAsync(d => d.Id == id && d.UserId == userId);
+        if (document is null)
+            return NotFound("Document not found.");
+
+        await using var transaction = await _db.Database.BeginTransactionAsync();
+        await _db.ChatHistory.Where(c => c.DocumentId == id).ExecuteDeleteAsync();
+        _db.Documents.Remove(document);
+
+        // Deleting the current version brings back the newest remaining one, so the file does not vanish.
+        if (document.IsActive)
+        {
+            var previous = await _db.Documents
+                .Where(d => d.UserId == userId && d.FileName == document.FileName && d.Id != id)
+                .OrderByDescending(d => d.Version)
+                .FirstOrDefaultAsync();
+            if (previous is not null)
+                previous.IsActive = true;
+        }
+
+        await _db.SaveChangesAsync();
+        await transaction.CommitAsync();
+
+        return NoContent();
+    }
+
     [HttpGet]
-    public async Task<IActionResult> GetMyDocuments()
+    public async Task<IActionResult> GetMyDocuments([FromQuery] bool includeInactive = false)
     {
         var userIdValue = User.FindFirstValue(ClaimTypes.NameIdentifier);
         if (string.IsNullOrWhiteSpace(userIdValue))
@@ -122,7 +186,7 @@ public class DocumentsController : ControllerBase
         var userId = Guid.Parse(userIdValue);
 
         var documents = await _db.Documents
-            .Where(document => document.UserId == userId)
+            .Where(document => document.UserId == userId && (includeInactive || document.IsActive))
             .OrderByDescending(document => document.UploadedAt)
             .Select(document => new
             {
@@ -130,6 +194,8 @@ public class DocumentsController : ControllerBase
                 document.FileName,
                 document.DocumentType,
                 document.UploadedAt,
+                document.Version,
+                document.IsActive,
                 ChunkCount = document.Chunks.Count
             })
             .ToListAsync();

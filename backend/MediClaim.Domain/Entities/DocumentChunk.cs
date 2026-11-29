@@ -18,5 +18,9 @@ public class DocumentChunk : ITenantOwned
 
     public HalfVector? Embedding { get; set; }
 
+    /// <summary>Model that produced <see cref="Embedding"/>. Vectors from different models are not comparable,
+    /// so a model change needs a re-embed, and this column shows which chunks still need it.</summary>
+    public string? EmbeddingModel { get; set; }
+
     public UploadedDocument? Document { get; set; }
 }
