@@ -15,6 +15,16 @@ using MediClaim.Infrastructure.Data;
 using Microsoft.EntityFrameworkCore;
 var builder = WebApplication.CreateBuilder(args);
 
+// Error monitoring. Off unless Sentry:Dsn (or SENTRY_DSN) is set. No request bodies or user IPs are sent:
+// questions and documents can contain medical data.
+builder.WebHost.UseSentry(options =>
+{
+    options.Dsn = builder.Configuration["Sentry:Dsn"] ?? Environment.GetEnvironmentVariable("SENTRY_DSN") ?? "";
+    options.SendDefaultPii = false;
+    options.MaxRequestBodySize = Sentry.Extensibility.RequestSize.None;
+    options.TracesSampleRate = 0.1;
+});
+
 // Add controllers
 builder.Services.AddControllers();
 builder.Services.AddHttpContextAccessor();
@@ -163,7 +173,7 @@ if (app.Configuration.GetValue<bool>("Database:MigrateOnStartup"))
 {
     // Migrations run as the owner, without the tenant interceptors (DDL is not subject to RLS).
     using var maintenance = DependencyInjection.CreateMaintenanceContext(
-        app.Configuration.GetConnectionString("DefaultConnection"));
+        DependencyInjection.ResolveConnectionString(app.Configuration));
     maintenance.Database.Migrate();
 }
 

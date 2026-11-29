@@ -1,10 +1,17 @@
 import "reflect-metadata";
-import { NestFactory } from "@nestjs/core";
+import * as Sentry from "@sentry/node";
+import { HttpAdapterHost, NestFactory } from "@nestjs/core";
 import { DocumentBuilder, SwaggerModule } from "@nestjs/swagger";
 import { AppModule } from "./nest/app.module.js";
+import { SentryFilter } from "./nest/sentry.filter.js";
+
+// Error monitoring, off unless SENTRY_DSN is set. No request bodies: claims contain personal data.
+if (process.env.SENTRY_DSN) Sentry.init({ dsn: process.env.SENTRY_DSN, tracesSampleRate: 0.1 });
 
 async function bootstrap() {
   const app = await NestFactory.create(AppModule);
+  const { httpAdapter } = app.get(HttpAdapterHost);
+  app.useGlobalFilters(new SentryFilter(httpAdapter));
   app.enableShutdownHooks();
 
   const document = SwaggerModule.createDocument(app, new DocumentBuilder()

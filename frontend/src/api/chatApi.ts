@@ -42,6 +42,16 @@ export async function askDocumentQuestion(
 
   return (await response.json()) as AskQuestionResponse;
 }
+/** Thumbs up/down on an answer; thumbs-down answers become evaluation candidates. */
+export async function sendFeedback(chatId: string, rating: "up" | "down", token: string) {
+  const response = await fetch(`${API_BASE_URL}/Chat/${chatId}/feedback`, {
+    method: "POST",
+    headers: { Authorization: `Bearer ${token}`, "Content-Type": "application/json" },
+    body: JSON.stringify({ rating }),
+  });
+  if (!response.ok) throw new Error("Unable to save feedback.");
+}
+
 export type ChatHistoryItem = {
   id: string;
   documentId: string;

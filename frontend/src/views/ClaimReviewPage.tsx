@@ -5,6 +5,7 @@ import Button from "../components/Button";
 import { getClaims, type ClaimResponse } from "../api/claimApi";
 import { getUploadedDocuments, type DocumentListItem } from "../api/documentApi";
 import { getRun, getRuns, recordDecision, reviewClaim, type AgentRun } from "../api/agentApi";
+import { track } from "../analytics";
 
 /**
  * Human-in-the-loop claim review: the compliance agent flags a claim or reports no issues, with reason
@@ -66,6 +67,7 @@ export default function ClaimReviewPage() {
     try {
       const run = await reviewClaim(claimId, policyId, token);
       setRuns((r) => ({ ...r, [claimId]: run }));
+      if (run.verdict) track("agent_review_run", { verdict: run.verdict, steps: run.steps, fail_safe: run.reasons.some((x) => x.explanation.includes("step limit")) });
     } catch (e) {
       setError(e instanceof Error ? e.message : "The review failed.");
     } finally {
@@ -78,6 +80,8 @@ export default function ClaimReviewPage() {
     try {
       const updated = await recordDecision(selectedRun.id, decision, note, token);
       setRuns((r) => ({ ...r, [updated.claimId]: { ...selectedRun, ...updated } }));
+      // "overridden" on a flagged claim = a human disagreed with an agent flag.
+      track("agent_decision", { decision, verdict: selectedRun.verdict ?? "unknown" });
     } catch (e) {
       setError(e instanceof Error ? e.message : "Could not record the decision.");
     }

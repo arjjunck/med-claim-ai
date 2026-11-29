@@ -8,6 +8,8 @@ import {
   Quote,
   Loader2,
   UploadCloud,
+  ThumbsUp,
+  ThumbsDown,
 } from "lucide-react";
 import Link from "next/link";
 import AppShell from "../components/AppShell";
@@ -15,13 +17,17 @@ import {
   getUploadedDocuments,
   type DocumentListItem,
 } from "../api/documentApi";
-import { askDocumentQuestion, getChatHistory } from "../api/chatApi";
+import { askDocumentQuestion, getChatHistory, sendFeedback } from "../api/chatApi";
+import { track } from "../analytics";
 import { formatSourcePage } from "../utils/formatSourcePage";
 
 type ChatMessage = {
   id: number;
   role: "user" | "assistant";
   text: string;
+  /** Stored chat turn, for feedback (absent when the app abstained). */
+  chatId?: string | null;
+  rating?: "up" | "down";
   sources?: {
     title: string;
     page: string;
@@ -82,6 +88,18 @@ export default function ChatPage() {
   const activeDocument = documents.find(
     (document) => document.id === activeDocumentId
   );
+async function rateAnswer(messageId: number, chatId: string, rating: "up" | "down") {
+  const token = localStorage.getItem("token");
+  if (!token) return;
+  try {
+    await sendFeedback(chatId, rating, token);
+    setMessages((current) => current.map((m) => (m.id === messageId ? { ...m, rating } : m)));
+    track("answer_feedback", { rating });
+  } catch (err) {
+    setError(err instanceof Error ? err.message : "Unable to save feedback.");
+  }
+}
+
 async function loadChatHistory(documentId: string) {
   const token = localStorage.getItem("token");
 
@@ -156,6 +174,7 @@ async function loadChatHistory(documentId: string) {
         id: Date.now() + 1,
         role: "assistant",
         text: response.answer,
+        chatId: response.chatId,
         sources: response.sources.map((source) => ({
           title: activeDocument?.fileName || "Uploaded document",
           page: formatSourcePage(source.sourcePage) ?? `Chunk ${source.chunkIndex}`,
@@ -164,6 +183,7 @@ async function loadChatHistory(documentId: string) {
       };
 
       setMessages((currentMessages) => [...currentMessages, assistantMessage]);
+      track("question_asked", { sources: response.sources.length, abstained: !response.chatId });
     } catch (err) {
       setMessages((currentMessages) => [
         ...currentMessages,
@@ -337,6 +357,25 @@ async function loadChatHistory(documentId: string) {
                   }`}
                 >
                   <p>{message.text}</p>
+
+                  {message.role === "assistant" && message.chatId && (
+                    <div className="mt-3 flex items-center gap-2 text-xs text-gray-400">
+                      <span>Was this helpful?</span>
+                      {(["up", "down"] as const).map((rating) => (
+                        <button
+                          key={rating}
+                          type="button"
+                          aria-label={rating === "up" ? "Helpful" : "Not helpful"}
+                          aria-pressed={message.rating === rating}
+                          disabled={Boolean(message.rating)}
+                          onClick={() => rateAnswer(message.id, message.chatId!, rating)}
+                          className={`rounded-full p-1.5 transition ${message.rating === rating ? "bg-[#0071e3] text-white" : "hover:bg-gray-100"} disabled:cursor-default`}
+                        >
+                          {rating === "up" ? <ThumbsUp size={14} /> : <ThumbsDown size={14} />}
+                        </button>
+                      ))}
+                    </div>
+                  )}
 
                   {message.sources && message.sources.length > 0 && (
                     <div className="mt-4 space-y-3">

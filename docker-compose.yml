@@ -32,6 +32,11 @@ services:
       Jwt__Issuer: MediClaimAI
       Jwt__Audience: MediClaimAIUsers
       Cors__AllowedOrigins__0: http://localhost:8080
+      # Optional monitoring; empty = off
+      Sentry__Dsn: ${SENTRY_DSN:-}
+      OTEL_EXPORTER_OTLP_ENDPOINT: ${OTEL_EXPORTER_OTLP_ENDPOINT:-}
+      OTEL_EXPORTER_OTLP_PROTOCOL: ${OTEL_EXPORTER_OTLP_PROTOCOL:-http/protobuf}
+      OTEL_EXPORTER_OTLP_HEADERS: ${OTEL_EXPORTER_OTLP_HEADERS:-}
     ports:
       - "5050:8080"
 
@@ -51,6 +56,7 @@ services:
       JWT_AUDIENCE: MediClaimAIUsers
       MEDICLAIM_API_URL: http://api:8080
       NVIDIA_API_KEY: ${NVIDIA_API_KEY}
+      SENTRY_DSN: ${SENTRY_DSN:-}
     ports:
       - "3001:3001"
 
@@ -58,6 +64,11 @@ services:
     image: arjjunck/mediclaim-web:latest
     build:
       context: ./frontend
+      args:
+        # Browser-side keys are compiled into the bundle at build time; empty = off
+        NEXT_PUBLIC_SENTRY_DSN: ${NEXT_PUBLIC_SENTRY_DSN:-}
+        NEXT_PUBLIC_POSTHOG_KEY: ${NEXT_PUBLIC_POSTHOG_KEY:-}
+        NEXT_PUBLIC_POSTHOG_HOST: ${NEXT_PUBLIC_POSTHOG_HOST:-https://eu.i.posthog.com}
     environment:
       API_UPSTREAM: http://api:8080
       AGENT_UPSTREAM: http://agent:3001

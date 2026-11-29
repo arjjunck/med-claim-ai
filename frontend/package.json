@@ -10,10 +10,12 @@
     "lint": "eslint ."
   },
   "dependencies": {
+    "@sentry/react": "^11.20.0",
     "axios": "^1.16.1",
     "lucide-react": "^1.16.0",
     "motion": "^12.40.0",
     "next": "^16.4.6",
+    "posthog-js": "^1.455.4",
     "react": "^19.2.6",
     "react-dom": "^19.2.6",
     "recharts": "^3.8.1"
