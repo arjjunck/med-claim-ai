@@ -14,6 +14,8 @@ export type SourceChunk = {
 export type AskQuestionResponse = {
   answer: string;
   sources: SourceChunk[];
+  /** Stored chat turn id, for feedback. Null when the app abstained. */
+  chatId?: string | null;
 };
 
 export async function askDocumentQuestion(

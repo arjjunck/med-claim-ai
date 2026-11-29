@@ -111,6 +111,11 @@ public class MediClaimDbContext : DbContext
             entity.HasKey(c => c.Id);
             entity.Property(c => c.Question).IsRequired();
             entity.Property(c => c.Answer).IsRequired();
+            entity.Property(c => c.Model).HasMaxLength(200);
+            entity.Property(c => c.EmbeddingModel).HasMaxLength(200);
+            entity.Property(c => c.TraceId).HasMaxLength(64);
+            entity.Property(c => c.FeedbackComment).HasMaxLength(2000);
+            entity.HasIndex(c => c.Rating);
         });
     }
 }

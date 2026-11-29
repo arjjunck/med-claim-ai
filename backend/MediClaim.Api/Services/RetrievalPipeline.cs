@@ -47,6 +47,9 @@ public class RetrievalPipeline
 
     public async Task<RetrievalResult> RetrieveAsync(string question, Guid documentId, CancellationToken cancellationToken = default)
     {
+        using var activity = RagTelemetry.Source.StartActivity("rag.retrieve");
+        activity?.SetTag("rag.document_id", documentId);
+        activity?.SetTag("rag.top_k", _options.TopK);
         double embedMs = 0, rerankMs = 0;
         List<ScoredChunk> candidates;
         var searchStarted = Stopwatch.GetTimestamp();
@@ -89,8 +92,21 @@ public class RetrievalPipeline
             rerankMs = Stopwatch.GetElapsedTime(rerankStarted).TotalMilliseconds;
         }
 
+        var selected = relevant.Take(_options.TopK).ToList();
+        activity?.SetTag("rag.candidates", candidates.Count);
+        activity?.SetTag("rag.relevant", relevant.Count);
+        activity?.SetTag("rag.best_distance", bestDistance);
+        activity?.SetTag("rag.reranked", reranked);
+        activity?.SetTag("rag.chunk_ids", string.Join(",", selected.Select(c => c.Id)));
+        activity?.SetTag("rag.chunk_scores", string.Join(",", selected.Select(c => c.Score.ToString("F4"))));
+        activity?.SetTag("rag.chunk_distances", string.Join(",", selected.Select(c => c.Distance.ToString("F4"))));
+        activity?.SetTag("rag.embed_ms", embedMs);
+        activity?.SetTag("rag.search_ms", searchMs);
+        activity?.SetTag("rag.rerank_ms", rerankMs);
+        if (selected.Count == 0) activity?.SetTag("rag.abstained", true);
+
         return new RetrievalResult(
-            relevant.Take(_options.TopK).ToList(),
+            selected,
             candidates.Count,
             bestDistance,
             reranked,

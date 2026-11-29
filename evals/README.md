@@ -53,3 +53,16 @@ metrics there once they have been measured.
 - One 3-page document with 4 chunks, so retrieval is easy: with 4 chunks, recall@5 is close
   to guaranteed. Recall@1 and MRR are the informative numbers.
 - Expected pages are labelled by hand from the extracted page text.
+
+## Feedback loop
+
+Users rate answers with thumbs up/down (`POST /api/chat/{chatId}/feedback`). Every stored answer keeps
+the chunk ids it retrieved and cited, the model, token counts, latency and its trace id.
+
+```bash
+EVAL_EMAIL=... EVAL_PASSWORD=... npm run feedback:export
+```
+
+writes thumbs-down answers to `datasets/candidates_from_feedback.jsonl` as draft questions. A person
+writes the correct `expected_answer`, checks `expected_pages`, removes `review_notes` and moves the line
+into `policy_qa.jsonl`. Candidates are never scored automatically: a bad answer is not a label.

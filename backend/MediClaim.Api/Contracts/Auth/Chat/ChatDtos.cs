@@ -18,8 +18,13 @@ public record SourceChunkResponse(
 
 public record AskQuestionResponse(
     string Answer,
-    List<SourceChunkResponse> Sources
+    List<SourceChunkResponse> Sources,
+    // Id of the stored chat turn, for feedback. Null when the app abstained without calling the LLM.
+    Guid? ChatId = null
 );
+
+/// <param name="Rating">"up" or "down".</param>
+public record FeedbackRequest(string Rating, string? Comment);
 
 public record ChatHistoryResponse(
     Guid Id,

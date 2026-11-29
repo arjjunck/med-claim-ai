@@ -1,3 +1,6 @@
+using OpenTelemetry.Resources;
+using OpenTelemetry.Trace;
+using Npgsql;
 using MediClaim.Api;
 using Microsoft.OpenApi; 
 using MediClaim.Infrastructure;
@@ -120,6 +123,25 @@ builder.Services.AddCors(options =>
 });
 
 builder.Services.AddMediClaimRateLimiting(builder.Configuration);
+
+// Tracing: one trace per request with spans for retrieval (rag.retrieve), generation (rag.generate),
+// ingestion, outgoing HTTP calls (NVIDIA) and SQL (Npgsql). Exported over OTLP only when
+// OTEL_EXPORTER_OTLP_ENDPOINT is set (Langfuse, Jaeger, Azure Monitor...); otherwise nothing leaves
+// the process. Observability:ConsoleExporter=true prints spans for local debugging.
+builder.Services.AddOpenTelemetry()
+    .ConfigureResource(resource => resource.AddService("mediclaim-api"))
+    .WithTracing(tracing =>
+    {
+        tracing
+            .AddSource(MediClaim.Application.Chat.RagTelemetry.SourceName, "MediClaim.Ingestion")
+            .AddAspNetCoreInstrumentation(options => options.Filter = ctx => !ctx.Request.Path.StartsWithSegments("/health"))
+            .AddHttpClientInstrumentation()
+            .AddNpgsql();
+        if (!string.IsNullOrWhiteSpace(builder.Configuration["OTEL_EXPORTER_OTLP_ENDPOINT"]))
+            tracing.AddOtlpExporter();
+        if (builder.Configuration.GetValue<bool>("Observability:ConsoleExporter"))
+            tracing.AddConsoleExporter();
+    });
 
 // Behind nginx / Azure Container Apps ingress the client IP arrives in X-Forwarded-For.
 // Trust exactly one proxy hop so per-IP limits see the real client, not the proxy.

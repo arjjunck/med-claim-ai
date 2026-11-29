@@ -6,7 +6,8 @@
   "scripts": {
     "eval": "tsx src/run.ts",
     "test": "tsx --test src/**/*.test.ts",
-    "typecheck": "tsc --noEmit"
+    "typecheck": "tsc --noEmit",
+    "feedback:export": "tsx src/feedback.ts"
   },
   "engines": {
     "node": ">=22"
