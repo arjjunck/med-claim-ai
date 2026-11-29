@@ -14,6 +14,8 @@ var builder = WebApplication.CreateBuilder(args);
 // Add controllers
 builder.Services.AddControllers();
 builder.Services.AddInfrastructure(builder.Configuration);
+builder.Services.Configure<MediClaim.Infrastructure.Search.RetrievalOptions>(
+    builder.Configuration.GetSection(MediClaim.Infrastructure.Search.RetrievalOptions.SectionName));
 builder.Services.AddScoped<PasswordService>();
 builder.Services.AddScoped<JwtTokenService>();
 builder.Services.AddScoped<TextChunker>();

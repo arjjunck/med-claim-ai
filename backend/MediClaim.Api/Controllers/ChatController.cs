@@ -8,6 +8,7 @@ using MediClaim.Infrastructure.Search;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Options;
 
 namespace MediClaim.Api.Controllers;
 
@@ -22,6 +23,7 @@ public class ChatController : ControllerBase
     private readonly EmbeddingService _embeddingService;
     private readonly VectorSearchService _vectorSearchService;
     private readonly ILogger<ChatController> _logger;
+    private readonly RetrievalOptions _retrieval;
 
     public ChatController(
         MediClaimDbContext db,
@@ -29,7 +31,8 @@ public class ChatController : ControllerBase
         AiAnswerService aiAnswerService,
         EmbeddingService embeddingService,
         VectorSearchService vectorSearchService,
-        ILogger<ChatController> logger)
+        ILogger<ChatController> logger,
+        IOptions<RetrievalOptions> retrievalOptions)
     {
         _db = db;
         _chunkSearchService = chunkSearchService;
@@ -37,6 +40,7 @@ public class ChatController : ControllerBase
         _embeddingService = embeddingService;
         _vectorSearchService = vectorSearchService;
         _logger = logger;
+        _retrieval = retrievalOptions.Value;
     }
 
     [HttpPost("ask")]
@@ -76,7 +80,7 @@ public class ChatController : ControllerBase
                 embedMs = Stopwatch.GetElapsedTime(embedStarted).TotalMilliseconds;
 
                 var searchStarted = Stopwatch.GetTimestamp();
-                matchedChunks = await _vectorSearchService.SearchAsync(queryEmbedding, document.Id, topK: 5);
+                matchedChunks = await _vectorSearchService.SearchAsync(queryEmbedding, document.Id, _retrieval.TopK);
                 searchMs = Stopwatch.GetElapsedTime(searchStarted).TotalMilliseconds;
             }
             catch (HttpRequestException ex)
@@ -90,8 +94,15 @@ public class ChatController : ControllerBase
             matchedChunks = await KeywordSearchAsync(request.Question, document.Id);
         }
 
+        var bestDistance = matchedChunks.Count > 0 ? matchedChunks.Min(c => c.Distance) : double.NaN;
+        var retrievedCount = matchedChunks.Count;
+        matchedChunks = RelevanceFilter.Apply(matchedChunks, _retrieval.MaxCosineDistance);
+
         if (matchedChunks.Count == 0)
         {
+            _logger.LogInformation(
+                "Ask abstained: best distance {BestDistance:F4} above threshold {Threshold} ({Retrieved} retrieved)",
+                bestDistance, _retrieval.MaxCosineDistance, retrievedCount);
             return Ok(new AskQuestionResponse(
                 "I could not find enough relevant information in this document to answer the question.",
                 new List<SourceChunkResponse>()
@@ -108,8 +119,8 @@ public class ChatController : ControllerBase
             answer = await _aiAnswerService.GenerateAnswerAsync(request.Question, context);
             generateMs = Stopwatch.GetElapsedTime(generateStarted).TotalMilliseconds;
             _logger.LogInformation(
-                "Ask timing: load={LoadMs:F1}ms embed={EmbedMs:F1}ms search={SearchMs:F1}ms generate={GenerateMs:F1}ms matched={MatchedCount}",
-                loadMs, embedMs, searchMs, generateMs, matchedChunks.Count);
+                "Ask timing: load={LoadMs:F1}ms embed={EmbedMs:F1}ms search={SearchMs:F1}ms generate={GenerateMs:F1}ms matched={MatchedCount} best={BestDistance:F4}",
+                loadMs, embedMs, searchMs, generateMs, matchedChunks.Count, bestDistance);
         }
         catch (HttpRequestException ex)
         {
