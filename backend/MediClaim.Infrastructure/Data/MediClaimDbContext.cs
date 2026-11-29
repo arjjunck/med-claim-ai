@@ -17,6 +17,8 @@ public class MediClaimDbContext : DbContext
     public DbSet<ClaimRecord> Claims => Set<ClaimRecord>();
     public DbSet<ChatHistory> ChatHistory => Set<ChatHistory>();
     public DbSet<IngestionJob> IngestionJobs => Set<IngestionJob>();
+    public DbSet<AgentRun> AgentRuns => Set<AgentRun>();
+    public DbSet<AgentToolCall> AgentToolCalls => Set<AgentToolCall>();
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
@@ -24,7 +26,7 @@ public class MediClaimDbContext : DbContext
 
         // Every tenant-owned table: indexed OrganisationId with a foreign key. Row-level security policies
         // on these tables are created in the AddOrganisationsAndRowLevelSecurity migration.
-        foreach (var type in new[] { typeof(UploadedDocument), typeof(DocumentChunk), typeof(ClaimRecord), typeof(ChatHistory), typeof(IngestionJob) })
+        foreach (var type in new[] { typeof(UploadedDocument), typeof(DocumentChunk), typeof(ClaimRecord), typeof(ChatHistory), typeof(IngestionJob), typeof(AgentRun), typeof(AgentToolCall) })
         {
             modelBuilder.Entity(type).HasIndex(nameof(ITenantOwned.OrganisationId));
             modelBuilder.Entity(type).HasOne(typeof(Organisation)).WithMany()
@@ -93,6 +95,34 @@ public class MediClaimDbContext : DbContext
             entity.Property(c => c.ProviderName).HasMaxLength(200).IsRequired();
             entity.Property(c => c.RiskLevel).HasMaxLength(30).IsRequired();
             entity.Property(c => c.Amount).HasPrecision(18, 2);
+            entity.Property(c => c.Description).HasMaxLength(1000);
+        });
+
+        modelBuilder.Entity<AgentRun>(entity =>
+        {
+            entity.ToTable("AgentRuns");
+            entity.HasKey(r => r.Id);
+            entity.Property(r => r.Status).HasMaxLength(20).IsRequired();
+            entity.Property(r => r.Verdict).HasMaxLength(20);
+            entity.Property(r => r.Reasons).HasColumnType("jsonb").IsRequired();
+            entity.Property(r => r.Citations).HasColumnType("jsonb").IsRequired();
+            entity.Property(r => r.Model).HasMaxLength(200);
+            entity.Property(r => r.HumanDecision).HasMaxLength(20);
+            entity.HasIndex(r => r.ClaimId);
+            entity.HasOne<ClaimRecord>().WithMany().HasForeignKey(r => r.ClaimId).OnDelete(DeleteBehavior.Cascade);
+            // Verdicts are constrained in the database too: "approved" can never be stored.
+            entity.ToTable(t => t.HasCheckConstraint("CK_AgentRuns_Verdict", "\"Verdict\" IS NULL OR \"Verdict\" IN ('flagged', 'no_issues')"));
+        });
+
+        modelBuilder.Entity<AgentToolCall>(entity =>
+        {
+            entity.ToTable("AgentToolCalls");
+            entity.HasKey(c => c.Id);
+            entity.Property(c => c.Tool).HasMaxLength(100).IsRequired();
+            entity.Property(c => c.Input).HasColumnType("jsonb").IsRequired();
+            entity.Property(c => c.Output).HasColumnType("jsonb");
+            entity.HasIndex(c => new { c.RunId, c.Step });
+            entity.HasOne<AgentRun>().WithMany().HasForeignKey(c => c.RunId).OnDelete(DeleteBehavior.Cascade);
         });
 
         modelBuilder.Entity<IngestionJob>(entity =>

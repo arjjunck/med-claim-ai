@@ -20,6 +20,9 @@ public class ClaimRecord : ITenantOwned
 
     public string ProviderName { get; set; } = string.Empty;
 
+    /// <summary>Optional free text from the claim, e.g. "after a cycling accident" or "teeth whitening".</summary>
+    public string? Description { get; set; }
+
     public string RiskLevel { get; set; } = "Low";
 
     public string RiskReason { get; set; } = string.Empty;
