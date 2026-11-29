@@ -173,9 +173,8 @@ push; with the `NVIDIA_API_KEY` secret it also runs both evaluations with qualit
 
 ## Deployment
 
-- **Azure (live demo, v1.1.0):** Azure Container Apps (web, API) and Azure Database for PostgreSQL
-  Flexible Server. Before deploying this version: allow-list the `vector` extension
-  (`azure.extensions`), add a container app for the agent, and set the new environment variables.
+- **Azure (live demo):** Azure Container Apps (web, API, agent) and Azure Database for PostgreSQL
+  Flexible Server; `infra/azure/deploy.sh` updates it in place ([steps](infra/azure/README.md)).
 - **AWS:** Terraform in `infra/terraform` (validated, not applied); see its README for cost and the
   deploy, record, destroy steps.
 
