@@ -60,7 +60,7 @@ public class DocumentsController : ControllerBase
             return BadRequest("No readable text could be extracted from the PDF.");
 
         // Generate embeddings for all chunks in one batch call
-        var embeddings = await _embeddingService.EmbedBatchAsync(chunks.Select(c => c.Content).ToList());
+        var embeddings = await _embeddingService.EmbedBatchAsync(chunks.Select(c => c.Content).ToList(), EmbeddingInputType.Passage);
 
         var document = new UploadedDocument
         {
