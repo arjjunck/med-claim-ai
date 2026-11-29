@@ -17,6 +17,17 @@ export interface LlmReply {
   outputTokens?: number;
 }
 
+/**
+ * The LLM provider kept rate limiting after every retry. This is an expected, temporary condition, so it
+ * gets its own type: the HTTP layer answers 503 with Retry-After instead of a generic 500.
+ */
+export class LlmRateLimitError extends Error {
+  constructor(readonly attempts: number, readonly retryAfterSeconds: number) {
+    super(`LLM rate limited (HTTP 429) after ${attempts} attempts`);
+    this.name = "LlmRateLimitError";
+  }
+}
+
 export interface LlmClient {
   readonly model: string;
   chat(messages: Message[], tools: unknown[]): Promise<LlmReply>;
@@ -54,8 +65,12 @@ export class NvidiaLlmClient implements LlmClient {
       }
 
       if (response.status === 429 || response.status >= 500) {
-        if (attempt >= NvidiaLlmClient.maxAttempts) throw new Error(`LLM HTTP ${response.status} after ${attempt} attempts`);
-        await sleep(retryAfterMs(response.headers.get("retry-after")) ?? backoffMs(attempt));
+        const waitMs = retryAfterMs(response.headers.get("retry-after")) ?? backoffMs(attempt);
+        if (attempt >= NvidiaLlmClient.maxAttempts) {
+          if (response.status === 429) throw new LlmRateLimitError(attempt, Math.ceil(waitMs / 1000));
+          throw new Error(`LLM HTTP ${response.status} after ${attempt} attempts`);
+        }
+        await sleep(waitMs);
         continue;
       }
       if (!response.ok) throw new Error(`LLM HTTP ${response.status}: ${await response.text()}`);
