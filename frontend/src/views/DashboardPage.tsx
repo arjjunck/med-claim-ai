@@ -9,7 +9,7 @@ import {
   MessageSquare,
   ShieldAlert,
 } from "lucide-react";
-import { Link } from "react-router-dom";
+import Link from "next/link";
 import AppShell from "../components/AppShell";
 import StatCard from "../components/StatCard";
 import { getClaims, type ClaimResponse } from "../api/claimApi";
@@ -102,7 +102,7 @@ useEffect(() => {
               return (
                 <Link
                   key={action.title}
-                  to={action.link}
+                  href={action.link}
                   className="group rounded-[1.6rem] border border-gray-100 bg-[#fbfbfd] p-5 transition hover:-translate-y-1 hover:bg-white hover:shadow-lg"
                 >
                   <div className="mb-5 flex h-11 w-11 items-center justify-center rounded-2xl bg-white shadow-sm">

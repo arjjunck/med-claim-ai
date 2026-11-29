@@ -1,10 +1,11 @@
 import { useState } from "react";
 import { Activity, ArrowRight, Lock, Mail, UserPlus } from "lucide-react";
-import { Link, useNavigate } from "react-router-dom";
+import Link from "next/link";
+import { useRouter } from "next/navigation";
 import { loginUser } from "../api/authApi";
 
 export default function LoginPage() {
-  const navigate = useNavigate();
+  const router = useRouter();
 
   const [email, setEmail] = useState("demo@mediclaim.ai");
   const [password, setPassword] = useState("password123");
@@ -24,7 +25,7 @@ export default function LoginPage() {
       localStorage.setItem("userEmail", result.email);
       localStorage.setItem("userName", result.fullName);
 
-      navigate("/dashboard");
+      router.push("/dashboard");
     } catch (err) {
       setError(err instanceof Error ? err.message : "Login failed.");
     } finally {
@@ -36,7 +37,7 @@ export default function LoginPage() {
     <main className="min-h-screen px-6 py-6 text-[#1d1d1f]">
       <section className="mx-auto grid min-h-[calc(100vh-3rem)] max-w-7xl items-center gap-10 lg:grid-cols-[1fr_0.9fr]">
         <div>
-          <Link to="/" className="mb-10 inline-flex items-center gap-3">
+          <Link href="/" className="mb-10 inline-flex items-center gap-3">
             <div className="flex h-11 w-11 items-center justify-center rounded-2xl bg-[#1d1d1f] text-white shadow-md">
               <Activity size={20} />
             </div>
@@ -146,7 +147,7 @@ export default function LoginPage() {
               </div>
 
               <Link
-                to="/register"
+                href="/register"
                 className="flex items-center gap-2 rounded-full bg-[#1d1d1f] px-4 py-2 text-xs font-medium text-white"
               >
                 Register

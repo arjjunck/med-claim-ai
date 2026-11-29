@@ -4,9 +4,11 @@ import {
   LayoutDashboard,
   MessageSquare,
   ShieldCheck,
+  Scale,
   Sparkles,
 } from "lucide-react";
-import { Link, useLocation, useNavigate } from "react-router-dom";
+import Link from "next/link";
+import { usePathname, useRouter } from "next/navigation";
 import MobileNav from "./MobileNav";
 
 type AppShellProps = {
@@ -32,6 +34,11 @@ const navItems = [
     icon: ShieldCheck,
   },
   {
+    label: "Review",
+    path: "/review",
+    icon: Scale,
+  },
+  {
     label: "Chat",
     path: "/chat",
     icon: MessageSquare,
@@ -39,20 +46,20 @@ const navItems = [
 ];
 
 export default function AppShell({ children, title, subtitle }: AppShellProps) {
-  const location = useLocation();
-  const navigate = useNavigate();
+  const pathname = usePathname();
+  const router = useRouter();
 
   function handleLogout() {
     localStorage.removeItem("token");
     localStorage.removeItem("userEmail");
     localStorage.removeItem("userName");
-    navigate("/login");
+    router.push("/login");
   }
   return (
     <main className="min-h-screen bg-[#f5f5f7] px-4 py-4 text-[#1d1d1f]">
       <div className="mx-auto grid max-w-[1500px] gap-4 lg:grid-cols-[280px_1fr]">
         <aside className="sticky top-4 hidden h-[calc(100vh-2rem)] rounded-[2rem] border border-white/70 bg-white/75 p-5 shadow-sm backdrop-blur-xl lg:block">
-          <Link to="/" className="mb-8 flex items-center gap-3">
+          <Link href="/" className="mb-8 flex items-center gap-3">
             <div className="flex h-11 w-11 items-center justify-center rounded-2xl bg-[#1d1d1f] text-white shadow-md">
               <Activity size={20} />
             </div>
@@ -66,12 +73,12 @@ export default function AppShell({ children, title, subtitle }: AppShellProps) {
           <nav className="space-y-2">
             {navItems.map((item) => {
               const Icon = item.icon;
-              const isActive = location.pathname === item.path;
+              const isActive = pathname === item.path;
 
               return (
                 <Link
                   key={item.path}
-                  to={item.path}
+                  href={item.path}
                   className={`flex items-center gap-3 rounded-2xl px-4 py-3 text-sm font-medium transition ${
                     isActive
                       ? "bg-[#1d1d1f] text-white shadow-md"
@@ -107,7 +114,7 @@ export default function AppShell({ children, title, subtitle }: AppShellProps) {
 
 <div className="flex items-center gap-3">
   <Link
-    to="/"
+    href="/"
     className="rounded-full border border-gray-200 bg-white px-5 py-2 text-center text-sm font-medium text-gray-700 shadow-sm transition hover:bg-[#f5f5f7]"
   >
     Back home

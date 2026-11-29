@@ -1,10 +1,11 @@
 import { useState } from "react";
 import { Activity, ArrowRight, Lock, Mail, User } from "lucide-react";
-import { Link, useNavigate } from "react-router-dom";
+import Link from "next/link";
+import { useRouter } from "next/navigation";
 import { registerUser } from "../api/authApi";
 
 export default function RegisterPage() {
-  const navigate = useNavigate();
+  const router = useRouter();
 
   const [fullName, setFullName] = useState("Demo User");
   const [email, setEmail] = useState("demo@mediclaim.ai");
@@ -25,7 +26,7 @@ export default function RegisterPage() {
       localStorage.setItem("userEmail", result.email);
       localStorage.setItem("userName", result.fullName);
 
-      navigate("/dashboard");
+      router.push("/dashboard");
     } catch (err) {
       setError(err instanceof Error ? err.message : "Registration failed.");
     } finally {
@@ -37,7 +38,7 @@ export default function RegisterPage() {
     <main className="min-h-screen px-6 py-6 text-[#1d1d1f]">
       <section className="mx-auto grid min-h-[calc(100vh-3rem)] max-w-7xl items-center gap-10 lg:grid-cols-[1fr_0.9fr]">
         <div>
-          <Link to="/" className="mb-10 inline-flex items-center gap-3">
+          <Link href="/" className="mb-10 inline-flex items-center gap-3">
             <div className="flex h-11 w-11 items-center justify-center rounded-2xl bg-[#1d1d1f] text-white shadow-md">
               <Activity size={20} />
             </div>
@@ -147,7 +148,7 @@ export default function RegisterPage() {
 
             <p className="mt-6 text-center text-sm text-gray-500">
               Already have an account?{" "}
-              <Link to="/login" className="font-semibold text-[#0071e3]">
+              <Link href="/login" className="font-semibold text-[#0071e3]">
                 Sign in
               </Link>
             </p>

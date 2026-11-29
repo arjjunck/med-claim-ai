@@ -1,5 +1,5 @@
 import { Activity, ArrowLeft } from "lucide-react";
-import { Link } from "react-router-dom";
+import Link from "next/link";
 
 export default function NotFoundPage() {
   return (
@@ -22,7 +22,7 @@ export default function NotFoundPage() {
 
         <div className="mt-8 flex justify-center">
           <Link
-            to="/dashboard"
+            href="/dashboard"
             className="inline-flex items-center gap-2 rounded-full bg-[#0071e3] px-6 py-3 text-sm font-semibold text-white shadow-lg shadow-blue-200 transition hover:scale-[1.02] hover:bg-[#0066cc]"
           >
             <ArrowLeft size={16} />

@@ -9,7 +9,7 @@ import {
   Loader2,
   UploadCloud,
 } from "lucide-react";
-import { Link } from "react-router-dom";
+import Link from "next/link";
 import AppShell from "../components/AppShell";
 import {
   getUploadedDocuments,
@@ -209,7 +209,7 @@ async function loadChatHistory(documentId: string) {
                 </p>
 
                 <Link
-                  to="/documents"
+                  href="/documents"
                   className="mt-5 inline-flex items-center gap-2 rounded-full bg-[#0071e3] px-5 py-2 text-sm font-semibold text-white shadow-lg shadow-blue-200 transition hover:scale-[1.02] hover:bg-[#0066cc]"
                 >
                   <UploadCloud size={16} />

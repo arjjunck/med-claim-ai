@@ -8,7 +8,7 @@ import {
   Sparkles,
 } from "lucide-react";
 import { motion } from "motion/react";
-import { Link } from "react-router-dom";
+import Link from "next/link";
 
 const features = [
   {
@@ -56,7 +56,7 @@ export default function LandingPage() {
         </div>
 
         <Link
-          to="/login"
+          href="/login"
           className="rounded-full bg-[#0071e3] px-5 py-2 text-sm font-medium text-white shadow-sm transition hover:bg-[#0066cc]"
         >
           Start demo
@@ -85,7 +85,7 @@ export default function LandingPage() {
 
           <div className="mt-9 flex flex-col gap-3 sm:flex-row">
             <Link
-              to="/login"
+              href="/login"
               className="group flex items-center justify-center gap-2 rounded-full bg-[#1d1d1f] px-7 py-3 text-sm font-medium text-white shadow-lg shadow-black/10 transition hover:scale-[1.02]"
             >
               Upload document
@@ -96,7 +96,7 @@ export default function LandingPage() {
             </Link>
 
             <Link
-              to="/dashboard"
+              href="/dashboard"
               className="group flex items-center justify-center gap-2 rounded-full border border-gray-200 bg-white/80 px-7 py-3 text-sm font-medium text-[#1d1d1f] shadow-sm backdrop-blur transition hover:scale-[1.02] hover:bg-white"
             >
               View workflow
