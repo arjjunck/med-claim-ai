@@ -14,7 +14,9 @@ public static class DependencyInjection
     {
         services.AddDbContext<MediClaimDbContext>(options =>
         {
-            options.UseNpgsql(configuration.GetConnectionString("DefaultConnection"));
+            options.UseNpgsql(
+                configuration.GetConnectionString("DefaultConnection"),
+                npgsql => npgsql.UseVector());
         });
         services.AddScoped<PdfTextExtractor>();
         return services;

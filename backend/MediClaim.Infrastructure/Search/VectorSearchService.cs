@@ -1,8 +1,12 @@
-using MediClaim.Domain.Entities;
 using MediClaim.Infrastructure.Data;
 using Microsoft.EntityFrameworkCore;
+using Pgvector;
+using Pgvector.EntityFrameworkCore;
 
 namespace MediClaim.Infrastructure.Search;
+
+/// <summary>A retrieved chunk plus how far it is from the question (cosine distance: 0 = same direction, 2 = opposite).</summary>
+public record ScoredChunk(Guid Id, int ChunkIndex, string? SourcePage, string Content, double Distance);
 
 public class VectorSearchService
 {
@@ -13,33 +17,29 @@ public class VectorSearchService
         _db = db;
     }
 
-    public async Task<List<DocumentChunk>> SearchAsync(
+    /// <summary>
+    /// Nearest chunks of one document, ranked by Postgres (ORDER BY embedding &lt;=&gt; query LIMIT topK).
+    /// Only topK rows leave the database, and the embeddings themselves are never sent back.
+    /// </summary>
+    public async Task<List<ScoredChunk>> SearchAsync(
         float[] queryEmbedding,
         Guid documentId,
-        int topK = 5)
+        int topK = 5,
+        CancellationToken cancellationToken = default)
     {
-        var chunks = await _db.DocumentChunks
+        var query = new HalfVector(queryEmbedding.Select(v => (Half)v).ToArray());
+
+        return await _db.DocumentChunks
+            .AsNoTracking()
             .Where(c => c.DocumentId == documentId && c.Embedding != null)
-            .ToListAsync();
-
-        return chunks
-            .Select(c => (chunk: c, score: CosineSimilarity(queryEmbedding, c.Embedding!)))
-            .OrderByDescending(x => x.score)
+            .OrderBy(c => c.Embedding!.CosineDistance(query))
             .Take(topK)
-            .Select(x => x.chunk)
-            .ToList();
-    }
-
-    private static float CosineSimilarity(float[] a, float[] b)
-    {
-        if (a.Length != b.Length) return 0f;
-        float dot = 0, magA = 0, magB = 0;
-        for (int i = 0; i < a.Length; i++)
-        {
-            dot += a[i] * b[i];
-            magA += a[i] * a[i];
-            magB += b[i] * b[i];
-        }
-        return (magA == 0 || magB == 0) ? 0f : dot / (MathF.Sqrt(magA) * MathF.Sqrt(magB));
+            .Select(c => new ScoredChunk(
+                c.Id,
+                c.ChunkIndex,
+                c.SourcePage,
+                c.Content,
+                c.Embedding!.CosineDistance(query)))
+            .ToListAsync(cancellationToken);
     }
 }

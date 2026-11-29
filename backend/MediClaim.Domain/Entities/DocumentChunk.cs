@@ -1,3 +1,5 @@
+using Pgvector;
+
 namespace MediClaim.Domain.Entities;
 
 public class DocumentChunk
@@ -12,7 +14,7 @@ public class DocumentChunk
 
     public string? SourcePage { get; set; }
 
-    public float[]? Embedding { get; set; }
+    public HalfVector? Embedding { get; set; }
 
     public UploadedDocument? Document { get; set; }
 }

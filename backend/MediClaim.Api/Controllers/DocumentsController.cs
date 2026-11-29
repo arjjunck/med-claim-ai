@@ -72,7 +72,7 @@ public class DocumentsController : ControllerBase
                 ChunkIndex = index + 1,
                 Content = chunk.Content,
                 SourcePage = chunk.SourcePage ?? "Unknown",
-                Embedding = embeddings[index]
+                Embedding = new Pgvector.HalfVector(embeddings[index].Select(v => (Half)v).ToArray())
             }).ToList()
         };
 

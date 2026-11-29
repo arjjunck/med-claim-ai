@@ -47,22 +47,26 @@ public class ChatController : ControllerBase
         var started = Stopwatch.GetTimestamp();
 
         var document = await _db.Documents
-            .Include(document => document.Chunks)
-            .FirstOrDefaultAsync(document =>
-                document.Id == request.DocumentId &&
-                document.UserId == userId);
-        loadMs = Stopwatch.GetElapsedTime(started).TotalMilliseconds;
+            .AsNoTracking()
+            .Where(document => document.Id == request.DocumentId && document.UserId == userId)
+            .Select(document => new { document.Id })
+            .FirstOrDefaultAsync();
 
         if (document is null)
+        {
             return NotFound("Document not found.");
+        }
+
+        var hasEmbeddings = await _db.DocumentChunks
+            .AnyAsync(chunk => chunk.DocumentId == document.Id && chunk.Embedding != null);
+        loadMs = Stopwatch.GetElapsedTime(started).TotalMilliseconds;
 
         if (string.IsNullOrWhiteSpace(request.Question))
             return BadRequest("Question cannot be empty.");
 
-        List<DocumentChunk> matchedChunks;
+        List<ScoredChunk> matchedChunks;
 
         // Use vector search if embeddings exist, otherwise fall back to keyword
-        var hasEmbeddings = document.Chunks.Any(c => c.Embedding != null);
         if (hasEmbeddings)
         {
             try
@@ -78,12 +82,12 @@ public class ChatController : ControllerBase
             catch (HttpRequestException ex)
             {
                 _logger.LogWarning(ex, "Embedding request failed; falling back to keyword search.");
-                matchedChunks = _chunkSearchService.Search(request.Question, document.Chunks.ToList());
+                matchedChunks = await KeywordSearchAsync(request.Question, document.Id);
             }
         }
         else
         {
-            matchedChunks = _chunkSearchService.Search(request.Question, document.Chunks.ToList());
+            matchedChunks = await KeywordSearchAsync(request.Question, document.Id);
         }
 
         if (matchedChunks.Count == 0)
@@ -104,8 +108,8 @@ public class ChatController : ControllerBase
             answer = await _aiAnswerService.GenerateAnswerAsync(request.Question, context);
             generateMs = Stopwatch.GetElapsedTime(generateStarted).TotalMilliseconds;
             _logger.LogInformation(
-                "Ask timing: load={LoadMs:F1}ms embed={EmbedMs:F1}ms search={SearchMs:F1}ms generate={GenerateMs:F1}ms chunks={ChunkCount}",
-                loadMs, embedMs, searchMs, generateMs, document.Chunks.Count);
+                "Ask timing: load={LoadMs:F1}ms embed={EmbedMs:F1}ms search={SearchMs:F1}ms generate={GenerateMs:F1}ms matched={MatchedCount}",
+                loadMs, embedMs, searchMs, generateMs, matchedChunks.Count);
         }
         catch (HttpRequestException ex)
         {
@@ -137,6 +141,26 @@ public class ChatController : ControllerBase
             .ToList();
 
         return Ok(new AskQuestionResponse(answer, sources));
+    }
+
+    private async Task<List<ScoredChunk>> KeywordSearchAsync(string question, Guid documentId)
+    {
+        // Keyword fallback has no similarity score, so Distance is NaN.
+        var chunks = await _db.DocumentChunks
+            .AsNoTracking()
+            .Where(chunk => chunk.DocumentId == documentId)
+            .Select(chunk => new DocumentChunk
+            {
+                Id = chunk.Id,
+                ChunkIndex = chunk.ChunkIndex,
+                SourcePage = chunk.SourcePage,
+                Content = chunk.Content
+            })
+            .ToListAsync();
+
+        return _chunkSearchService.Search(question, chunks)
+            .Select(chunk => new ScoredChunk(chunk.Id, chunk.ChunkIndex, chunk.SourcePage, chunk.Content, double.NaN))
+            .ToList();
     }
 
     private Guid GetCurrentUserId()

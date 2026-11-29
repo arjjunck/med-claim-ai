@@ -1,6 +1,5 @@
 using MediClaim.Domain.Entities;
 using Microsoft.EntityFrameworkCore;
-using Microsoft.EntityFrameworkCore.Storage.ValueConversion;
 
 namespace MediClaim.Infrastructure.Data;
 
@@ -21,12 +20,7 @@ public class MediClaimDbContext : DbContext
     {
         base.OnModelCreating(modelBuilder);
 
-        var vectorConverter = new ValueConverter<float[]?, string?>(
-            v => v == null ? null : string.Join(",", v),
-            v => v == null ? null : v.Split(',', StringSplitOptions.RemoveEmptyEntries)
-                                     .Select(float.Parse)
-                                     .ToArray()
-        );
+        modelBuilder.HasPostgresExtension("vector");
 
         modelBuilder.Entity<AppUser>(entity =>
         {
@@ -56,9 +50,12 @@ public class MediClaimDbContext : DbContext
             entity.HasKey(c => c.Id);
             entity.Property(c => c.Content).IsRequired();
             entity.Property(c => c.SourcePage).HasMaxLength(50);
-            entity.Property(c => c.Embedding)
-                  .HasColumnType("text")
-                  .HasConversion(vectorConverter);
+            entity.Property(c => c.Embedding).HasColumnType("halfvec(2048)");
+            // Nemotron returns 2048 dimensions. HNSW on `vector` stops at 2000, so we store
+            // 16-bit halfvec (HNSW limit 4000). Approximate nearest-neighbour index for <=>.
+            entity.HasIndex(c => c.Embedding)
+                  .HasMethod("hnsw")
+                  .HasOperators("halfvec_cosine_ops");
         });
 
         modelBuilder.Entity<ClaimRecord>(entity =>
