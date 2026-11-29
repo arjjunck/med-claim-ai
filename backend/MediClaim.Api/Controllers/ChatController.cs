@@ -64,8 +64,8 @@ public class ChatController : ControllerBase
             ));
         }
 
-        var context = string.Join("\n\n", matchedChunks.Select(chunk =>
-            $"Chunk {chunk.ChunkIndex}: {chunk.Content}"));
+        var context = string.Join("\n\n", matchedChunks.Select((chunk, i) =>
+            $"[{Citations.Label(i + 1)}] (page {chunk.SourcePage ?? "unknown"}) {chunk.Content}"));
 
         string answer;
         double generateMs;
@@ -86,29 +86,40 @@ public class ChatController : ControllerBase
                 "The AI service is currently unavailable. Please try again later.");
         }
 
+        var citations = Citations.Validate(answer, matchedChunks.Count);
+        if (citations.InvalidLabels.Count > 0)
+            _logger.LogWarning("Answer cited labels not in the context: {Labels}", string.Join(", ", citations.InvalidLabels));
+
         var chatHistory = new ChatHistory
         {
             UserId = userId,
             DocumentId = request.DocumentId,
             Question = request.Question,
-            Answer = answer
+            Answer = citations.Answer
         };
 
         _db.ChatHistory.Add(chatHistory);
         await _db.SaveChangesAsync();
 
-        var sources = matchedChunks
-            .Select(chunk => new SourceChunkResponse(
-                chunk.Id,
-                chunk.ChunkIndex,
-                chunk.SourcePage,
-                chunk.Content.Length > 600
-                    ? chunk.Content[..600] + "..."
-                    : chunk.Content
+        // Show the chunks the answer cites; if it cites none, show everything it was given.
+        var positions = citations.CitedPositions.Count > 0
+            ? citations.CitedPositions
+            : Enumerable.Range(1, matchedChunks.Count).ToList();
+        var sources = positions
+            .Select(position => (Position: position, Chunk: matchedChunks[position - 1]))
+            .Select(x => new SourceChunkResponse(
+                x.Chunk.Id,
+                x.Chunk.ChunkIndex,
+                x.Chunk.SourcePage,
+                x.Chunk.Content.Length > 600
+                    ? x.Chunk.Content[..600] + "..."
+                    : x.Chunk.Content,
+                Citations.Label(x.Position),
+                citations.CitedPositions.Count > 0
             ))
             .ToList();
 
-        return Ok(new AskQuestionResponse(answer, sources));
+        return Ok(new AskQuestionResponse(citations.Answer, sources));
     }
 
     private Guid GetCurrentUserId()

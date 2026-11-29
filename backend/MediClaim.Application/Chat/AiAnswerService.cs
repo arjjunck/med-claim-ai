@@ -35,6 +35,9 @@ public class AiAnswerService
                     - Use clear, professional language.
                     - Do not make final medical, legal, or claim approval decisions.
                     - Keep the answer concise.
+                    - Each context chunk starts with a label such as [C1]. After each statement, cite the
+                      label(s) of the chunk(s) that support it, for example "Whitening is excluded [C2]."
+                      Only use labels that appear in the context. Do not cite when you cannot find the answer.
                     """ },
                 new { role = "user", content = $"Document context:\n{context}\n\nUser question:\n{question}\n\nProvide a helpful answer based only on the document context." }
             },

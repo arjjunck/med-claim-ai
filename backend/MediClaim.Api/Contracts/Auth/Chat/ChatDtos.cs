@@ -9,7 +9,11 @@ public record SourceChunkResponse(
     Guid ChunkId,
     int ChunkIndex,
     string? SourcePage,
-    string Content
+    string Content,
+    // Label used in the answer, e.g. "C2". Cited is false when the model cited no valid label, in which
+    // case all retrieved chunks are returned so the user still sees what the answer was based on.
+    string Label,
+    bool Cited
 );
 
 public record AskQuestionResponse(

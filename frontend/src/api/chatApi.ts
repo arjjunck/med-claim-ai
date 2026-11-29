@@ -5,6 +5,10 @@ export type SourceChunk = {
   chunkIndex: number;
   sourcePage: string | null;
   content: string;
+  /** Label the answer uses for this chunk, e.g. "C2". */
+  label: string;
+  /** False when the answer cited nothing and all retrieved chunks are shown instead. */
+  cited: boolean;
 };
 
 export type AskQuestionResponse = {
