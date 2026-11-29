@@ -10,12 +10,11 @@ public class AiAnswerService
     private readonly string _model;
     private readonly string _baseUrl;
 
-    public AiAnswerService(IConfiguration configuration)
+    // HttpClient comes from IHttpClientFactory (see Program.cs): pooled connections, API key header,
+    // retries with exponential backoff and jitter, timeouts and a circuit breaker.
+    public AiAnswerService(HttpClient http, IConfiguration configuration)
     {
-        _http = new HttpClient();
-        _http.DefaultRequestHeaders.Authorization =
-            new System.Net.Http.Headers.AuthenticationHeaderValue(
-                "Bearer", configuration["OpenAI:ApiKey"]);
+        _http = http;
         _model = configuration["OpenAI:Model"] ?? "nvidia/nemotron-3.5-lightning-30b-a3b";
         _baseUrl = configuration["OpenAI:ChatUrl"] ?? "https://integrate.api.nvidia.com/v1/chat/completions";
     }

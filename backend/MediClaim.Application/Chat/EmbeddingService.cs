@@ -10,12 +10,11 @@ public class EmbeddingService
     private readonly string _model;
     private readonly string _baseUrl;
 
-    public EmbeddingService(IConfiguration configuration)
+    // HttpClient comes from IHttpClientFactory (see Program.cs): pooled connections, API key header,
+    // retries with exponential backoff and jitter, timeouts and a circuit breaker.
+    public EmbeddingService(HttpClient http, IConfiguration configuration)
     {
-        _http = new HttpClient();
-        _http.DefaultRequestHeaders.Authorization =
-            new System.Net.Http.Headers.AuthenticationHeaderValue(
-                "Bearer", configuration["OpenAI:ApiKey"]);
+        _http = http;
         _model = configuration["OpenAI:EmbeddingModel"] ?? "nvidia/nemotron-3.5-embed-1b";
         _baseUrl = configuration["OpenAI:BaseUrl"] ?? "https://integrate.api.nvidia.com/v1/embeddings";
     }

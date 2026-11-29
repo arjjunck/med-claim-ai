@@ -21,8 +21,33 @@ builder.Services.AddScoped<JwtTokenService>();
 builder.Services.AddScoped<TextChunker>();
 builder.Services.AddScoped<ClaimRiskEngine>();
 builder.Services.AddScoped<SimpleChunkSearchService>();
-builder.Services.AddScoped<AiAnswerService>();
-builder.Services.AddScoped<EmbeddingService>();
+
+// NVIDIA API clients. The standard resilience handler retries transient failures (408, 429, 5xx,
+// network errors) with exponential backoff and jitter, and adds per-attempt and total timeouts
+// plus a circuit breaker. Answer generation is slow (reasoning model), so it gets longer timeouts.
+void UseNvidiaAuth(HttpClient client)
+{
+    client.DefaultRequestHeaders.Authorization =
+        new System.Net.Http.Headers.AuthenticationHeaderValue("Bearer", builder.Configuration["OpenAI:ApiKey"]);
+    client.Timeout = Timeout.InfiniteTimeSpan; // the resilience pipeline owns timeouts
+}
+
+builder.Services.AddHttpClient<EmbeddingService>(UseNvidiaAuth)
+    .AddStandardResilienceHandler(options =>
+    {
+        options.AttemptTimeout.Timeout = TimeSpan.FromSeconds(20);
+        options.CircuitBreaker.SamplingDuration = TimeSpan.FromSeconds(40);
+        options.TotalRequestTimeout.Timeout = TimeSpan.FromSeconds(60);
+    });
+
+builder.Services.AddHttpClient<AiAnswerService>(UseNvidiaAuth)
+    .AddStandardResilienceHandler(options =>
+    {
+        options.AttemptTimeout.Timeout = TimeSpan.FromSeconds(60);
+        options.CircuitBreaker.SamplingDuration = TimeSpan.FromSeconds(120);
+        options.TotalRequestTimeout.Timeout = TimeSpan.FromSeconds(150);
+        options.Retry.MaxRetryAttempts = 2;
+    });
 builder.Services.AddScoped<MediClaim.Infrastructure.Search.VectorSearchService>();
 
 builder.Services.AddAuthentication(JwtBearerDefaults.AuthenticationScheme)
