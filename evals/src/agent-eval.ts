@@ -109,6 +109,12 @@ async function main() {
   const wrong = perClaim.filter((c) => c.majority !== c.expected || !c.consistent);
   if (wrong.length) console.log(`\nWrong or inconsistent:\n${wrong.map((c) => `  ${c.id} expected ${c.expected}, got [${c.verdicts.join(", ")}]  (${c.rule})`).join("\n")}`);
 
+  // A run where reviews errored (rate limits, outages) measures the infrastructure, not the agent.
+  if (metrics.error_rate > 0.05) {
+    console.error(`\nINVALID RUN: ${(metrics.error_rate * 100).toFixed(0)}% of reviews errored; the metrics above are not representative.`);
+    process.exit(1);
+  }
+
   const thresholds = JSON.parse(await readFile(join(root, "thresholds-agent.json"), "utf8")) as Record<string, number>;
   const failures = Object.entries(thresholds).filter(([m, min]) => (metrics as Record<string, number>)[m]! < min);
   if (failures.length) {
