@@ -1,0 +1,7 @@
+{
+  "recall_at_1": 0.85,
+  "recall_at_3": 0.95,
+  "mrr": 0.9,
+  "all_pages_at_5": 0.95,
+  "offtopic_no_sources": 1.0
+}

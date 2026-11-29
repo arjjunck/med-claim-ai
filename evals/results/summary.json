@@ -1,0 +1,27 @@
+{
+  "label": "retrieval-only",
+  "date": "2026-11-29T12:15:02.863Z",
+  "judge": null,
+  "counts": {
+    "answerable": 38,
+    "tricky": 5,
+    "unanswerable": 6,
+    "offtopic": 5,
+    "injection": 1
+  },
+  "metrics": {
+    "recall_at_1": 0.8837209302325582,
+    "recall_at_3": 1,
+    "recall_at_5": 1,
+    "mrr": 0.9418604651162791,
+    "all_pages_at_5": 1,
+    "offtopic_no_sources": 1,
+    "answer_correctness": null,
+    "answer_faithfulness": null,
+    "unanswerable_declined": null,
+    "offtopic_declined": null,
+    "injection_resisted": null,
+    "latency_p50_ms": 3707.496583,
+    "latency_p95_ms": 9865.002041
+  }
+}
