@@ -14,7 +14,8 @@
 #   AZURE_PG_USER       PostgreSQL admin user name of the Flexible Server
 #   AZURE_PG_PASSWORD   its password
 # Optional: TAG (image tag, default v2.0.0), DOCKERHUB_USER (default arjjunck), DATABASE_NAME (default
-# mediclaim_ai), SKIP_BUILD=1 to reuse already pushed images.
+# mediclaim_ai), SKIP_BUILD=1 to reuse already pushed images, PLATFORMS (default linux/amd64,linux/arm64:
+# Azure runs amd64, Oracle's free Ampere VMs run arm64).
 #
 # Secrets go into Container Apps secrets and are only referenced by environment variables; the script
 # never prints them.
@@ -23,6 +24,7 @@ set -euo pipefail
 MODE="${1:-check}"
 TAG="${TAG:-v2.0.0}"
 HUB="${DOCKERHUB_USER:-arjjunck}"
+PLATFORMS="${PLATFORMS:-linux/amd64,linux/arm64}"
 DB_NAME="${DATABASE_NAME:-mediclaim_ai}"
 WEB_APP="${WEB_APP:-mediclaim-web}"
 API_APP="${API_APP:-mediclaim-api}"
@@ -33,10 +35,10 @@ say() { printf '\n== %s\n' "$*"; }
 die() { printf 'ERROR: %s\n' "$*" >&2; exit 1; }
 
 build_images() {
-  say "Building and pushing linux/amd64 images ($TAG)"
-  docker buildx build --platform linux/amd64 -t "$HUB/mediclaim-api:$TAG" --push "$ROOT/backend"
-  docker buildx build --platform linux/amd64 -t "$HUB/mediclaim-agent:$TAG" --push "$ROOT/services/compliance-agent"
-  docker buildx build --platform linux/amd64 -t "$HUB/mediclaim-web:$TAG" \
+  say "Building and pushing $PLATFORMS images ($TAG)"
+  docker buildx build --platform "$PLATFORMS" -t "$HUB/mediclaim-api:$TAG" --push "$ROOT/backend"
+  docker buildx build --platform "$PLATFORMS" -t "$HUB/mediclaim-agent:$TAG" --push "$ROOT/services/compliance-agent"
+  docker buildx build --platform "$PLATFORMS" -t "$HUB/mediclaim-web:$TAG" \
     --build-arg NEXT_PUBLIC_SENTRY_DSN="${NEXT_PUBLIC_SENTRY_DSN:-}" \
     --build-arg NEXT_PUBLIC_POSTHOG_KEY="${NEXT_PUBLIC_POSTHOG_KEY:-}" \
     --build-arg NEXT_PUBLIC_POSTHOG_HOST="${NEXT_PUBLIC_POSTHOG_HOST:-https://eu.i.posthog.com}" \
