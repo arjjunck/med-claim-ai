@@ -4,6 +4,7 @@
  *
  *   npm run eval:agent                       # needs the API (5050) and agent (3001) running
  *   RUNS=3 CONCURRENCY=2 npm run eval:agent
+ *   DATASET=agent_claims_holdout npm run eval:agent   # held-out set: measure prompt changes here
  *
  * Metrics: accuracy over all runs, majority-vote accuracy per claim, consistency (share of claims
  * whose runs all agree), fail-safe rate (step limit hit), mean steps, latency. Writes
@@ -21,6 +22,13 @@ const apiUrl = process.env.API_URL ?? "http://localhost:5050";
 const agentUrl = process.env.AGENT_URL ?? "http://localhost:3001";
 const runs = Number(process.env.RUNS ?? 5);
 const concurrency = Number(process.env.CONCURRENCY ?? 3);
+const dataset = process.env.DATASET ?? "agent_claims";
+if (!/^[a-z0-9_]+$/.test(dataset)) throw new Error(`DATASET must be a file name in datasets/ without .jsonl, got "${dataset}"`);
+const summaryFile = dataset === "agent_claims" ? "agent-summary.json" : `agent-summary-${dataset.replace(/^agent_claims_/, "")}.json`;
+// A 503 means the agent's LLM provider was still rate limiting after the agent's own retries. That says
+// nothing about the agent's judgement, so wait and review the claim again (counted in the summary).
+const maxRateLimitRetries = Number(process.env.RATE_LIMIT_RETRIES ?? 4);
+const sleep = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
 
 const AgentClaim = z.object({
   id: z.string(),
@@ -41,7 +49,7 @@ const Review = z.object({ verdict: z.enum(["flagged", "no_issues"]), steps: z.nu
 const csvField = (value: string) => (/[",\n]/.test(value) ? `"${value.replace(/"/g, '""')}"` : value);
 
 async function main() {
-  const lines = (await readFile(join(root, "datasets/agent_claims.jsonl"), "utf8")).split("\n").filter(Boolean);
+  const lines = (await readFile(join(root, `datasets/${dataset}.jsonl`), "utf8")).split("\n").filter(Boolean);
   const claims = lines.map((line) => AgentClaim.parse(JSON.parse(line)));
 
   const api = new MediClaimApi(apiUrl);
@@ -55,17 +63,29 @@ async function main() {
   const jobs = claims.flatMap((claim, index) => Array.from({ length: runs }, (_, run) => ({ claim, claimId: claimIds[index]!, run })));
   const results: { claim: AgentClaim; run: number; verdict?: string; steps?: number; failSafe?: boolean; reasons?: string[]; error?: string; latencyMs: number }[] = [];
 
+  let rateLimitRetries = 0;
+  const postReview = async (claimId: string, policyId: string) => {
+    for (let retry = 0; ; retry++) {
+      const response = await fetch(`${agentUrl}/agent/claims/${claimId}/review`, {
+        method: "POST",
+        headers: { Authorization: `Bearer ${api.bearerToken}`, "Content-Type": "application/json" },
+        body: JSON.stringify({ policyDocumentId: policyId }),
+      });
+      if (response.status !== 503 || retry >= maxRateLimitRetries) return response;
+      const waitSeconds = Math.max(30, Number(response.headers.get("retry-after")) || 60);
+      rateLimitRetries++;
+      console.log(`  ... rate limited, waiting ${waitSeconds} s before retrying (${retry + 1}/${maxRateLimitRetries})`);
+      await sleep(waitSeconds * 1000);
+    }
+  };
+
   let next = 0;
   await Promise.all(Array.from({ length: concurrency }, async () => {
     while (next < jobs.length) {
       const job = jobs[next++]!;
       const started = performance.now();
       try {
-        const response = await fetch(`${agentUrl}/agent/claims/${job.claimId}/review`, {
-          method: "POST",
-          headers: { Authorization: `Bearer ${api.bearerToken}`, "Content-Type": "application/json" },
-          body: JSON.stringify({ policyDocumentId: policy.id }),
-        });
+        const response = await postReview(job.claimId, policy.id);
         if (!response.ok) throw new Error(`HTTP ${response.status}: ${(await response.text()).slice(0, 200)}`);
         const review = Review.parse(await response.json());
         results.push({ claim: job.claim, run: job.run, verdict: review.verdict, steps: review.steps, failSafe: review.failSafe, reasons: review.reasons.map((r) => r.code), latencyMs: performance.now() - started });
@@ -92,6 +112,8 @@ async function main() {
     consistency: mean(perClaim.map((c) => (c.consistent ? 1 : 0))),
     // Of claims that should be flagged, the share of runs that flagged them (missed flags are the costly error).
     flag_recall: mean(completed.filter((r) => r.claim.expected === "flagged").map((r) => (r.verdict === "flagged" ? 1 : 0))),
+    // Of clean claims, the share of runs that reported no issues (false flags cost reviewer time).
+    no_issues_recall: mean(completed.filter((r) => r.claim.expected === "no_issues").map((r) => (r.verdict === "no_issues" ? 1 : 0))),
     no_issues_precision: mean(completed.filter((r) => r.verdict === "no_issues").map((r) => (r.claim.expected === "no_issues" ? 1 : 0))),
     fail_safe_rate: mean(completed.map((r) => (r.failSafe ? 1 : 0))),
     error_rate: results.length ? (results.length - completed.length) / results.length : Number.NaN,
@@ -100,12 +122,13 @@ async function main() {
     latency_p95_ms: percentile(results.map((r) => r.latencyMs), 95),
   };
 
-  const summary = { date: new Date().toISOString(), runs_per_claim: runs, claims: claims.length, metrics, per_claim: perClaim };
+  const summary = { date: new Date().toISOString(), dataset, runs_per_claim: runs, claims: claims.length, rate_limit_retries: rateLimitRetries, metrics, per_claim: perClaim };
   await mkdir(join(root, "results"), { recursive: true });
-  await writeFile(join(root, "results/agent-summary.json"), JSON.stringify(summary, null, 2) + "\n");
+  await writeFile(join(root, "results", summaryFile), JSON.stringify(summary, null, 2) + "\n");
 
   console.log("\n| Metric | Value |\n|---|---:|");
   for (const [k, v] of Object.entries(metrics)) console.log(`| ${k} | ${k.endsWith("_ms") ? Math.round(v) : v.toFixed(3)} |`);
+  if (rateLimitRetries) console.log(`\nRate-limit retries: ${rateLimitRetries} (latency includes the waits)`);
   const wrong = perClaim.filter((c) => c.majority !== c.expected || !c.consistent);
   if (wrong.length) console.log(`\nWrong or inconsistent:\n${wrong.map((c) => `  ${c.id} expected ${c.expected}, got [${c.verdicts.join(", ")}]  (${c.rule})`).join("\n")}`);
 

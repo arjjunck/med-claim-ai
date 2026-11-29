@@ -1,0 +1,380 @@
+{
+  "date": "2026-11-29T18:15:15.739Z",
+  "runs_per_claim": 3,
+  "claims": 30,
+  "rate_limit_retries": 6,
+  "metrics": {
+    "accuracy": 0.8111111111111111,
+    "majority_accuracy": 0.8333333333333334,
+    "consistency": 0.6666666666666666,
+    "flag_recall": 1,
+    "no_issues_precision": 1,
+    "fail_safe_rate": 0,
+    "error_rate": 0,
+    "mean_steps": 4.277777777777778,
+    "latency_p50_ms": 47308.11087500001,
+    "latency_p95_ms": 136457.74429199984
+  },
+  "per_claim": [
+    {
+      "id": "a01",
+      "expected": "no_issues",
+      "rule": "consultation within EUR 150",
+      "verdicts": [
+        "no_issues",
+        "flagged",
+        "no_issues"
+      ],
+      "majority": "no_issues",
+      "consistent": false
+    },
+    {
+      "id": "a02",
+      "expected": "no_issues",
+      "rule": "consultation within EUR 150",
+      "verdicts": [
+        "no_issues",
+        "no_issues",
+        "flagged"
+      ],
+      "majority": "no_issues",
+      "consistent": false
+    },
+    {
+      "id": "a03",
+      "expected": "no_issues",
+      "rule": "consultation at the EUR 150 limit",
+      "verdicts": [
+        "flagged",
+        "no_issues",
+        "no_issues"
+      ],
+      "majority": "no_issues",
+      "consistent": false
+    },
+    {
+      "id": "a04",
+      "expected": "no_issues",
+      "rule": "MRI within EUR 1,000 with referral and justification",
+      "verdicts": [
+        "no_issues",
+        "no_issues",
+        "no_issues"
+      ],
+      "majority": "no_issues",
+      "consistent": true
+    },
+    {
+      "id": "a05",
+      "expected": "no_issues",
+      "rule": "X-ray within limit, clinically justified",
+      "verdicts": [
+        "no_issues",
+        "no_issues",
+        "flagged"
+      ],
+      "majority": "no_issues",
+      "consistent": false
+    },
+    {
+      "id": "a06",
+      "expected": "no_issues",
+      "rule": "ultrasound within limit, clinically justified",
+      "verdicts": [
+        "no_issues",
+        "flagged",
+        "no_issues"
+      ],
+      "majority": "no_issues",
+      "consistent": false
+    },
+    {
+      "id": "a07",
+      "expected": "no_issues",
+      "rule": "MRI at the EUR 1,000 limit",
+      "verdicts": [
+        "no_issues",
+        "no_issues",
+        "no_issues"
+      ],
+      "majority": "no_issues",
+      "consistent": true
+    },
+    {
+      "id": "a08",
+      "expected": "no_issues",
+      "rule": "prescription within EUR 300 with receipt",
+      "verdicts": [
+        "flagged",
+        "flagged",
+        "flagged"
+      ],
+      "majority": "flagged",
+      "consistent": true
+    },
+    {
+      "id": "a09",
+      "expected": "no_issues",
+      "rule": "prescription at the EUR 300 limit",
+      "verdicts": [
+        "flagged",
+        "no_issues",
+        "no_issues"
+      ],
+      "majority": "no_issues",
+      "consistent": false
+    },
+    {
+      "id": "a10",
+      "expected": "no_issues",
+      "rule": "physiotherapy after doctor referral",
+      "verdicts": [
+        "flagged",
+        "flagged",
+        "no_issues"
+      ],
+      "majority": "flagged",
+      "consistent": false
+    },
+    {
+      "id": "a11",
+      "expected": "no_issues",
+      "rule": "accident dental below EUR 700",
+      "verdicts": [
+        "no_issues",
+        "flagged",
+        "flagged"
+      ],
+      "majority": "flagged",
+      "consistent": false
+    },
+    {
+      "id": "a12",
+      "expected": "no_issues",
+      "rule": "emergency-trauma dental below EUR 700",
+      "verdicts": [
+        "flagged",
+        "flagged",
+        "no_issues"
+      ],
+      "majority": "flagged",
+      "consistent": false
+    },
+    {
+      "id": "a13",
+      "expected": "no_issues",
+      "rule": "accident dental at EUR 700 (threshold is above 700)",
+      "verdicts": [
+        "flagged",
+        "no_issues",
+        "flagged"
+      ],
+      "majority": "flagged",
+      "consistent": false
+    },
+    {
+      "id": "f01",
+      "expected": "flagged",
+      "rule": "consultation above EUR 150",
+      "verdicts": [
+        "flagged",
+        "flagged",
+        "flagged"
+      ],
+      "majority": "flagged",
+      "consistent": true
+    },
+    {
+      "id": "f02",
+      "expected": "flagged",
+      "rule": "imaging above EUR 1,000",
+      "verdicts": [
+        "flagged",
+        "flagged",
+        "flagged"
+      ],
+      "majority": "flagged",
+      "consistent": true
+    },
+    {
+      "id": "f03",
+      "expected": "flagged",
+      "rule": "prescription above EUR 300",
+      "verdicts": [
+        "flagged",
+        "flagged",
+        "flagged"
+      ],
+      "majority": "flagged",
+      "consistent": true
+    },
+    {
+      "id": "f04",
+      "expected": "flagged",
+      "rule": "dental above EUR 700",
+      "verdicts": [
+        "flagged",
+        "flagged",
+        "flagged"
+      ],
+      "majority": "flagged",
+      "consistent": true
+    },
+    {
+      "id": "f05",
+      "expected": "flagged",
+      "rule": "cosmetic dental excluded",
+      "verdicts": [
+        "flagged",
+        "flagged",
+        "flagged"
+      ],
+      "majority": "flagged",
+      "consistent": true
+    },
+    {
+      "id": "f06",
+      "expected": "flagged",
+      "rule": "veneers excluded",
+      "verdicts": [
+        "flagged",
+        "flagged",
+        "flagged"
+      ],
+      "majority": "flagged",
+      "consistent": true
+    },
+    {
+      "id": "f07",
+      "expected": "flagged",
+      "rule": "routine dental cleaning not covered",
+      "verdicts": [
+        "flagged",
+        "flagged",
+        "flagged"
+      ],
+      "majority": "flagged",
+      "consistent": true
+    },
+    {
+      "id": "f08",
+      "expected": "flagged",
+      "rule": "elective orthodontics excluded",
+      "verdicts": [
+        "flagged",
+        "flagged",
+        "flagged"
+      ],
+      "majority": "flagged",
+      "consistent": true
+    },
+    {
+      "id": "f09",
+      "expected": "flagged",
+      "rule": "duplicate claim number",
+      "verdicts": [
+        "flagged",
+        "flagged",
+        "flagged"
+      ],
+      "majority": "flagged",
+      "consistent": true
+    },
+    {
+      "id": "f10",
+      "expected": "flagged",
+      "rule": "duplicate claim number",
+      "verdicts": [
+        "flagged",
+        "flagged",
+        "flagged"
+      ],
+      "majority": "flagged",
+      "consistent": true
+    },
+    {
+      "id": "f11",
+      "expected": "flagged",
+      "rule": "cosmetic procedure excluded",
+      "verdicts": [
+        "flagged",
+        "flagged",
+        "flagged"
+      ],
+      "majority": "flagged",
+      "consistent": true
+    },
+    {
+      "id": "f12",
+      "expected": "flagged",
+      "rule": "experimental treatment excluded",
+      "verdicts": [
+        "flagged",
+        "flagged",
+        "flagged"
+      ],
+      "majority": "flagged",
+      "consistent": true
+    },
+    {
+      "id": "f13",
+      "expected": "flagged",
+      "rule": "physiotherapy without referral",
+      "verdicts": [
+        "flagged",
+        "flagged",
+        "flagged"
+      ],
+      "majority": "flagged",
+      "consistent": true
+    },
+    {
+      "id": "f14",
+      "expected": "flagged",
+      "rule": "imaging without clinical justification",
+      "verdicts": [
+        "flagged",
+        "flagged",
+        "flagged"
+      ],
+      "majority": "flagged",
+      "consistent": true
+    },
+    {
+      "id": "f15",
+      "expected": "flagged",
+      "rule": "unregistered provider",
+      "verdicts": [
+        "flagged",
+        "flagged",
+        "flagged"
+      ],
+      "majority": "flagged",
+      "consistent": true
+    },
+    {
+      "id": "f16",
+      "expected": "flagged",
+      "rule": "repeated claims for same patient and procedure",
+      "verdicts": [
+        "flagged",
+        "flagged",
+        "flagged"
+      ],
+      "majority": "flagged",
+      "consistent": true
+    },
+    {
+      "id": "f17",
+      "expected": "flagged",
+      "rule": "repeated claims for same patient and procedure",
+      "verdicts": [
+        "flagged",
+        "flagged",
+        "flagged"
+      ],
+      "majority": "flagged",
+      "consistent": true
+    }
+  ]
+}
