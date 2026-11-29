@@ -21,6 +21,7 @@
 
   <ItemGroup>
     <ProjectReference Include="..\MediClaim.Infrastructure\MediClaim.Infrastructure.csproj" />
+    <ProjectReference Include="..\MediClaim.Api\MediClaim.Api.csproj" />
   </ItemGroup>
 
 </Project>

@@ -15,7 +15,12 @@ var builder = WebApplication.CreateBuilder(args);
 // Add controllers
 builder.Services.AddControllers();
 builder.Services.AddHttpContextAccessor();
-builder.Services.AddScoped<MediClaim.Infrastructure.Tenancy.ITenantContext, MediClaim.Api.Services.HttpTenantContext>();
+builder.Services.AddScoped<MediClaim.Api.Services.HttpTenantContext>();
+builder.Services.AddScoped<MediClaim.Infrastructure.Tenancy.ITenantContext>(
+    sp => sp.GetRequiredService<MediClaim.Api.Services.HttpTenantContext>());
+builder.Services.AddScoped<MediClaim.Api.Services.DocumentIngestionService>();
+builder.Services.AddSingleton<MediClaim.Api.Services.IngestionQueue>();
+builder.Services.AddHostedService<MediClaim.Api.Services.IngestionWorker>();
 builder.Services.AddInfrastructure(builder.Configuration);
 builder.Services.Configure<MediClaim.Infrastructure.Search.RetrievalOptions>(
     builder.Configuration.GetSection(MediClaim.Infrastructure.Search.RetrievalOptions.SectionName));

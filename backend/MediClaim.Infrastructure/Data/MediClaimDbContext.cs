@@ -16,6 +16,7 @@ public class MediClaimDbContext : DbContext
     public DbSet<DocumentChunk> DocumentChunks => Set<DocumentChunk>();
     public DbSet<ClaimRecord> Claims => Set<ClaimRecord>();
     public DbSet<ChatHistory> ChatHistory => Set<ChatHistory>();
+    public DbSet<IngestionJob> IngestionJobs => Set<IngestionJob>();
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
@@ -23,7 +24,7 @@ public class MediClaimDbContext : DbContext
 
         // Every tenant-owned table: indexed OrganisationId with a foreign key. Row-level security policies
         // on these tables are created in the AddOrganisationsAndRowLevelSecurity migration.
-        foreach (var type in new[] { typeof(UploadedDocument), typeof(DocumentChunk), typeof(ClaimRecord), typeof(ChatHistory) })
+        foreach (var type in new[] { typeof(UploadedDocument), typeof(DocumentChunk), typeof(ClaimRecord), typeof(ChatHistory), typeof(IngestionJob) })
         {
             modelBuilder.Entity(type).HasIndex(nameof(ITenantOwned.OrganisationId));
             modelBuilder.Entity(type).HasOne(typeof(Organisation)).WithMany()
@@ -92,6 +93,16 @@ public class MediClaimDbContext : DbContext
             entity.Property(c => c.ProviderName).HasMaxLength(200).IsRequired();
             entity.Property(c => c.RiskLevel).HasMaxLength(30).IsRequired();
             entity.Property(c => c.Amount).HasPrecision(18, 2);
+        });
+
+        modelBuilder.Entity<IngestionJob>(entity =>
+        {
+            entity.ToTable("IngestionJobs");
+            entity.HasKey(j => j.Id);
+            entity.Property(j => j.FileName).HasMaxLength(300).IsRequired();
+            entity.Property(j => j.Status).HasMaxLength(20).IsRequired();
+            entity.Property(j => j.Error).HasMaxLength(2000);
+            entity.HasIndex(j => new { j.Status, j.NextAttemptAt });
         });
 
         modelBuilder.Entity<ChatHistory>(entity =>
