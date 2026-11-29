@@ -63,7 +63,7 @@ public class ChatController : ControllerBase
         {
             try
             {
-                var queryEmbedding = await _embeddingService.EmbedAsync(request.Question);
+                var queryEmbedding = await _embeddingService.EmbedAsync(request.Question, EmbeddingInputType.Query);
                 matchedChunks = await _vectorSearchService.SearchAsync(queryEmbedding, document.Id, topK: 5);
             }
             catch (HttpRequestException ex)

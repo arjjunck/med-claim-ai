@@ -20,9 +20,9 @@ public class EmbeddingService
         _baseUrl = configuration["OpenAI:BaseUrl"] ?? "https://integrate.api.nvidia.com/v1/embeddings";
     }
 
-    public async Task<float[]> EmbedAsync(string text)
+    public async Task<float[]> EmbedAsync(string text, EmbeddingInputType inputType)
     {
-        var payload = new { input = text, model = _model, input_type = "passage" };
+        var payload = new { input = text, model = _model, input_type = ToApiValue(inputType) };
         var response = await _http.PostAsJsonAsync(_baseUrl, payload);
         response.EnsureSuccessStatusCode();
         using var doc = await JsonDocument.ParseAsync(await response.Content.ReadAsStreamAsync());
@@ -34,9 +34,9 @@ public class EmbeddingService
             .ToArray();
     }
 
-    public async Task<float[][]> EmbedBatchAsync(IReadOnlyList<string> texts)
+    public async Task<float[][]> EmbedBatchAsync(IReadOnlyList<string> texts, EmbeddingInputType inputType)
     {
-        var payload = new { input = texts, model = _model, input_type = "passage" };
+        var payload = new { input = texts, model = _model, input_type = ToApiValue(inputType) };
         var response = await _http.PostAsJsonAsync(_baseUrl, payload);
         response.EnsureSuccessStatusCode();
         using var doc = await JsonDocument.ParseAsync(await response.Content.ReadAsStreamAsync());
@@ -48,4 +48,11 @@ public class EmbeddingService
                 .Select(e => e.GetSingle()).ToArray())
             .ToArray();
     }
+
+    private static string ToApiValue(EmbeddingInputType inputType) => inputType switch
+    {
+        EmbeddingInputType.Query => "query",
+        EmbeddingInputType.Passage => "passage",
+        _ => throw new ArgumentOutOfRangeException(nameof(inputType), inputType, null)
+    };
 }
