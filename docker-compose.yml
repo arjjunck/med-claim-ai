@@ -35,6 +35,25 @@ services:
     ports:
       - "5050:8080"
 
+  agent:
+    image: arjjunck/mediclaim-agent:latest
+    build: ./services/compliance-agent
+    depends_on:
+      - api            # the API applies the database migrations, including the agent tables
+    environment:
+      PGHOST: db
+      PGPORT: "5432"
+      PGDATABASE: mediclaim_ai
+      PGUSER: mediclaim
+      PGPASSWORD: ${POSTGRES_PASSWORD}
+      JWT_KEY: ${JWT_KEY}
+      JWT_ISSUER: MediClaimAI
+      JWT_AUDIENCE: MediClaimAIUsers
+      MEDICLAIM_API_URL: http://api:8080
+      NVIDIA_API_KEY: ${NVIDIA_API_KEY}
+    ports:
+      - "3001:3001"
+
   web:
     image: arjjunck/mediclaim-web:latest
     build:

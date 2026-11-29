@@ -7,7 +7,8 @@
     "eval": "tsx src/run.ts",
     "test": "tsx --test src/**/*.test.ts",
     "typecheck": "tsc --noEmit",
-    "feedback:export": "tsx src/feedback.ts"
+    "feedback:export": "tsx src/feedback.ts",
+    "eval:agent": "tsx src/agent-eval.ts"
   },
   "engines": {
     "node": ">=22"

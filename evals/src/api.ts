@@ -18,6 +18,11 @@ export type AskResponse = z.infer<typeof AskResponse>;
 export class MediClaimApi {
   private token = "";
 
+  /** The signed-in user's JWT, for calling other services (the compliance agent) as the same user. */
+  get bearerToken(): string {
+    return this.token;
+  }
+
   constructor(private readonly baseUrl: string) {}
 
   private async request(path: string, init: RequestInit, attempt = 1): Promise<Response> {
@@ -61,6 +66,14 @@ export class MediClaimApi {
   async chunkTexts(documentId: string): Promise<Map<string, string>> {
     const document = DocumentResponse.parse(await (await this.request(`/api/documents/${documentId}`, { method: "GET" })).json());
     return new Map(document.chunks.map((chunk) => [chunk.id, chunk.content]));
+  }
+
+  /** Uploads claims as CSV; returns claim ids in CSV row order. */
+  async uploadClaimsCsv(csv: string): Promise<string[]> {
+    const form = new FormData();
+    form.append("file", new Blob([csv], { type: "text/csv" }), "claims.csv");
+    const body = (await (await this.request("/api/claims/upload", { method: "POST", body: form })).json()) as { claims: { id: string }[] };
+    return body.claims.map((c) => c.id);
   }
 
   async ask(documentId: string, question: string): Promise<{ response: AskResponse; latencyMs: number }> {
