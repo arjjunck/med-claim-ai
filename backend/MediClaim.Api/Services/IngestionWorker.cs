@@ -27,7 +27,7 @@ public class IngestionWorker : BackgroundService
 
     protected override async Task ExecuteAsync(CancellationToken stoppingToken)
     {
-        var connectionString = _configuration.GetConnectionString("DefaultConnection");
+        var connectionString = MediClaim.Infrastructure.DependencyInjection.ResolveConnectionString(_configuration);
         while (!stoppingToken.IsCancellationRequested)
         {
             try
