@@ -19,27 +19,15 @@ public class AiAnswerService
         _baseUrl = configuration["OpenAI:ChatUrl"] ?? "https://integrate.api.nvidia.com/v1/chat/completions";
     }
 
-    public async Task<string> GenerateAnswerAsync(string question, string context)
+    public async Task<string> GenerateAnswerAsync(string userMessage)
     {
         var payload = new
         {
             model = _model,
             messages = new[]
             {
-                new { role = "system", content = """
-                    You are MediClaim AI, a medical insurance document assistant.
-                    Rules:
-                    - Answer only using the provided document context.
-                    - Do not invent details.
-                    - If the answer is not in the context, say you cannot find it in the document.
-                    - Use clear, professional language.
-                    - Do not make final medical, legal, or claim approval decisions.
-                    - Keep the answer concise.
-                    - Each context chunk starts with a label such as [C1]. After each statement, cite the
-                      label(s) of the chunk(s) that support it, for example "Whitening is excluded [C2]."
-                      Only use labels that appear in the context. Do not cite when you cannot find the answer.
-                    """ },
-                new { role = "user", content = $"Document context:\n{context}\n\nUser question:\n{question}\n\nProvide a helpful answer based only on the document context." }
+                new { role = "system", content = PromptBuilder.SystemPrompt },
+                new { role = "user", content = userMessage }
             },
             // Reasoning models spend part of this budget on reasoning before the answer.
             max_tokens = 4096,

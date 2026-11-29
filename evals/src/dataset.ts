@@ -7,6 +7,8 @@ export type Category = z.infer<typeof Category>;
 export const EvalItem = z.object({
   id: z.string(),
   category: Category,
+  /** PDF to ask about, relative to the repo root. Defaults to the main test policy. */
+  document: z.string().default("Testing/MediClaim_AI_Test_Policy_Document.pdf"),
   question: z.string().min(1),
   expected_answer: z.string().min(1),
   /** Pages that contain the answer. Empty when the document does not answer the question. */

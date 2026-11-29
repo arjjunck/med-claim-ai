@@ -64,15 +64,15 @@ public class ChatController : ControllerBase
             ));
         }
 
-        var context = string.Join("\n\n", matchedChunks.Select((chunk, i) =>
-            $"[{Citations.Label(i + 1)}] (page {chunk.SourcePage ?? "unknown"}) {chunk.Content}"));
+        var userMessage = PromptBuilder.BuildUserMessage(request.Question, matchedChunks.Select((chunk, i) =>
+            new ContextChunk(Citations.Label(i + 1), chunk.SourcePage, chunk.Content)));
 
         string answer;
         double generateMs;
         var generateStarted = Stopwatch.GetTimestamp();
         try
         {
-            answer = await _aiAnswerService.GenerateAnswerAsync(request.Question, context);
+            answer = await _aiAnswerService.GenerateAnswerAsync(userMessage);
             generateMs = Stopwatch.GetElapsedTime(generateStarted).TotalMilliseconds;
             _logger.LogInformation(
                 "Ask timing: load={LoadMs:F1}ms embed={EmbedMs:F1}ms search={SearchMs:F1}ms rerank={RerankMs:F1}ms generate={GenerateMs:F1}ms matched={MatchedCount} candidates={Candidates} reranked={Reranked} best={BestDistance:F4}",

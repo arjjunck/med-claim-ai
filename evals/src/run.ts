@@ -21,7 +21,6 @@ const repo = join(root, "..");
 const useJudge = !process.argv.includes("--no-judge");
 const apiUrl = process.env.API_URL ?? "http://localhost:5050";
 const judgeModel = process.env.JUDGE_MODEL ?? "nvidia/nemotron-3.5-lightning-30b-a3b";
-const pdfPath = join(repo, "Testing/MediClaim_AI_Test_Policy_Document.pdf");
 
 interface ItemResult {
   id: string;
@@ -42,12 +41,18 @@ async function main() {
 
   const api = new MediClaimApi(apiUrl);
   await api.signInAsNewUser();
-  const document = await api.uploadPdf(pdfPath);
-  const chunkTexts = await api.chunkTexts(document.id);
-  console.log(`Uploaded test policy: ${document.chunkCount} chunks. Running ${items.length} questions...`);
+  // Upload each document the dataset uses once.
+  const documents = new Map<string, { id: string; chunkTexts: Map<string, string> }>();
+  for (const path of new Set(items.map((item) => item.document))) {
+    const uploaded = await api.uploadPdf(join(repo, path));
+    documents.set(path, { id: uploaded.id, chunkTexts: await api.chunkTexts(uploaded.id) });
+    console.log(`Uploaded ${path}: ${uploaded.chunkCount} chunks.`);
+  }
+  console.log(`Running ${items.length} questions...`);
 
   const results: ItemResult[] = [];
   for (const item of items) {
+    const document = documents.get(item.document)!;
     const { response, latencyMs } = await api.ask(document.id, item.question);
     const sourcePages = response.sources.map((s) => s.sourcePage);
     const result: ItemResult = {
@@ -61,7 +66,7 @@ async function main() {
     };
     if (judge) {
       // Judge faithfulness against full chunk text, not the API's 600-character excerpts.
-      const sources = response.sources.map((s) => chunkTexts.get(s.chunkId) ?? s.content);
+      const sources = response.sources.map((s) => document.chunkTexts.get(s.chunkId) ?? s.content);
       result.verdict = await judge.grade(item, response.answer, sources);
     }
     results.push(result);
