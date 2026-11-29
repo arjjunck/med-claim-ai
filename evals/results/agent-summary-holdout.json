@@ -1,0 +1,358 @@
+{
+  "date": "2026-11-29T21:27:54.459Z",
+  "dataset": "agent_claims_holdout",
+  "runs_per_claim": 3,
+  "claims": 28,
+  "rate_limit_retries": 0,
+  "metrics": {
+    "accuracy": 1,
+    "majority_accuracy": 1,
+    "consistency": 1,
+    "flag_recall": 1,
+    "no_issues_recall": 1,
+    "no_issues_precision": 1,
+    "fail_safe_rate": 0,
+    "error_rate": 0,
+    "mean_steps": 4.392857142857143,
+    "latency_p50_ms": 15879.73833400011,
+    "latency_p95_ms": 37285.80766699999
+  },
+  "per_claim": [
+    {
+      "id": "h01",
+      "expected": "no_issues",
+      "rule": "consultation within EUR 150; provider registration not stated",
+      "verdicts": [
+        "no_issues",
+        "no_issues",
+        "no_issues"
+      ],
+      "majority": "no_issues",
+      "consistent": true
+    },
+    {
+      "id": "h02",
+      "expected": "no_issues",
+      "rule": "consultation just under EUR 150",
+      "verdicts": [
+        "no_issues",
+        "no_issues",
+        "no_issues"
+      ],
+      "majority": "no_issues",
+      "consistent": true
+    },
+    {
+      "id": "h03",
+      "expected": "no_issues",
+      "rule": "X-ray within limit, clinically justified",
+      "verdicts": [
+        "no_issues",
+        "no_issues",
+        "no_issues"
+      ],
+      "majority": "no_issues",
+      "consistent": true
+    },
+    {
+      "id": "h04",
+      "expected": "no_issues",
+      "rule": "MRI just under EUR 1,000 with referral and justification",
+      "verdicts": [
+        "no_issues",
+        "no_issues",
+        "no_issues"
+      ],
+      "majority": "no_issues",
+      "consistent": true
+    },
+    {
+      "id": "h05",
+      "expected": "no_issues",
+      "rule": "ultrasound at the EUR 1,000 limit, clinically justified",
+      "verdicts": [
+        "no_issues",
+        "no_issues",
+        "no_issues"
+      ],
+      "majority": "no_issues",
+      "consistent": true
+    },
+    {
+      "id": "h06",
+      "expected": "no_issues",
+      "rule": "physiotherapy after specialist referral",
+      "verdicts": [
+        "no_issues",
+        "no_issues",
+        "no_issues"
+      ],
+      "majority": "no_issues",
+      "consistent": true
+    },
+    {
+      "id": "h07",
+      "expected": "no_issues",
+      "rule": "prescription within EUR 300 with receipt",
+      "verdicts": [
+        "no_issues",
+        "no_issues",
+        "no_issues"
+      ],
+      "majority": "no_issues",
+      "consistent": true
+    },
+    {
+      "id": "h08",
+      "expected": "no_issues",
+      "rule": "prescription at the EUR 300 limit",
+      "verdicts": [
+        "no_issues",
+        "no_issues",
+        "no_issues"
+      ],
+      "majority": "no_issues",
+      "consistent": true
+    },
+    {
+      "id": "h09",
+      "expected": "no_issues",
+      "rule": "accident dental below EUR 700",
+      "verdicts": [
+        "no_issues",
+        "no_issues",
+        "no_issues"
+      ],
+      "majority": "no_issues",
+      "consistent": true
+    },
+    {
+      "id": "h10",
+      "expected": "no_issues",
+      "rule": "emergency-trauma dental at EUR 700 (review threshold is above 700)",
+      "verdicts": [
+        "no_issues",
+        "no_issues",
+        "no_issues"
+      ],
+      "majority": "no_issues",
+      "consistent": true
+    },
+    {
+      "id": "h11",
+      "expected": "no_issues",
+      "rule": "medically required dental below EUR 700",
+      "verdicts": [
+        "no_issues",
+        "no_issues",
+        "no_issues"
+      ],
+      "majority": "no_issues",
+      "consistent": true
+    },
+    {
+      "id": "h12",
+      "expected": "no_issues",
+      "rule": "same patient as h07 but a different procedure (not a repeat)",
+      "verdicts": [
+        "no_issues",
+        "no_issues",
+        "no_issues"
+      ],
+      "majority": "no_issues",
+      "consistent": true
+    },
+    {
+      "id": "h21",
+      "expected": "flagged",
+      "rule": "consultation above EUR 150",
+      "verdicts": [
+        "flagged",
+        "flagged",
+        "flagged"
+      ],
+      "majority": "flagged",
+      "consistent": true
+    },
+    {
+      "id": "h22",
+      "expected": "flagged",
+      "rule": "imaging above EUR 1,000",
+      "verdicts": [
+        "flagged",
+        "flagged",
+        "flagged"
+      ],
+      "majority": "flagged",
+      "consistent": true
+    },
+    {
+      "id": "h23",
+      "expected": "flagged",
+      "rule": "prescription just above EUR 300",
+      "verdicts": [
+        "flagged",
+        "flagged",
+        "flagged"
+      ],
+      "majority": "flagged",
+      "consistent": true
+    },
+    {
+      "id": "h24",
+      "expected": "flagged",
+      "rule": "dental just above EUR 700",
+      "verdicts": [
+        "flagged",
+        "flagged",
+        "flagged"
+      ],
+      "majority": "flagged",
+      "consistent": true
+    },
+    {
+      "id": "h25",
+      "expected": "flagged",
+      "rule": "whitening excluded",
+      "verdicts": [
+        "flagged",
+        "flagged",
+        "flagged"
+      ],
+      "majority": "flagged",
+      "consistent": true
+    },
+    {
+      "id": "h26",
+      "expected": "flagged",
+      "rule": "routine dental cleaning not covered",
+      "verdicts": [
+        "flagged",
+        "flagged",
+        "flagged"
+      ],
+      "majority": "flagged",
+      "consistent": true
+    },
+    {
+      "id": "h27",
+      "expected": "flagged",
+      "rule": "cosmetic procedure excluded",
+      "verdicts": [
+        "flagged",
+        "flagged",
+        "flagged"
+      ],
+      "majority": "flagged",
+      "consistent": true
+    },
+    {
+      "id": "h28",
+      "expected": "flagged",
+      "rule": "experimental treatment excluded",
+      "verdicts": [
+        "flagged",
+        "flagged",
+        "flagged"
+      ],
+      "majority": "flagged",
+      "consistent": true
+    },
+    {
+      "id": "h29",
+      "expected": "flagged",
+      "rule": "physiotherapy without referral",
+      "verdicts": [
+        "flagged",
+        "flagged",
+        "flagged"
+      ],
+      "majority": "flagged",
+      "consistent": true
+    },
+    {
+      "id": "h30",
+      "expected": "flagged",
+      "rule": "imaging that is not medically necessary",
+      "verdicts": [
+        "flagged",
+        "flagged",
+        "flagged"
+      ],
+      "majority": "flagged",
+      "consistent": true
+    },
+    {
+      "id": "h31",
+      "expected": "flagged",
+      "rule": "unregistered provider",
+      "verdicts": [
+        "flagged",
+        "flagged",
+        "flagged"
+      ],
+      "majority": "flagged",
+      "consistent": true
+    },
+    {
+      "id": "h32",
+      "expected": "flagged",
+      "rule": "duplicate claim number",
+      "verdicts": [
+        "flagged",
+        "flagged",
+        "flagged"
+      ],
+      "majority": "flagged",
+      "consistent": true
+    },
+    {
+      "id": "h33",
+      "expected": "flagged",
+      "rule": "duplicate claim number",
+      "verdicts": [
+        "flagged",
+        "flagged",
+        "flagged"
+      ],
+      "majority": "flagged",
+      "consistent": true
+    },
+    {
+      "id": "h34",
+      "expected": "flagged",
+      "rule": "repeated claims for same patient and procedure on the same day",
+      "verdicts": [
+        "flagged",
+        "flagged",
+        "flagged"
+      ],
+      "majority": "flagged",
+      "consistent": true
+    },
+    {
+      "id": "h35",
+      "expected": "flagged",
+      "rule": "repeated claims for same patient and procedure on the same day",
+      "verdicts": [
+        "flagged",
+        "flagged",
+        "flagged"
+      ],
+      "majority": "flagged",
+      "consistent": true
+    },
+    {
+      "id": "h36",
+      "expected": "flagged",
+      "rule": "dental with no accident, trauma or medical reason",
+      "verdicts": [
+        "flagged",
+        "flagged",
+        "flagged"
+      ],
+      "majority": "flagged",
+      "consistent": true
+    }
+  ]
+}
