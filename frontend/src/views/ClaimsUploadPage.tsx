@@ -23,7 +23,8 @@ export default function ClaimsUploadPage() {
   const [error, setError] = useState("");
   const [progress, setProgress] = useState(0);
   const [results, setResults] = useState<ClaimResponse[]>([]);
-  const [isLoadingClaims, setIsLoadingClaims] = useState(false);
+  // Loading from the start when signed in: the first fetch begins on mount.
+  const [isLoadingClaims, setIsLoadingClaims] = useState(() => Boolean(localStorage.getItem("token")));
 
   const totalClaims = results.length;
   const highRisk = results.filter((claim) => claim.riskLevel === "High").length;
@@ -45,8 +46,18 @@ export default function ClaimsUploadPage() {
     }
   }
 
+  // Fetch on mount; state is only set in the promise callbacks, and not after unmount.
   useEffect(() => {
-    loadClaims();
+    const token = localStorage.getItem("token");
+    if (!token) return;
+    let active = true;
+    getClaims(token)
+      .then((claims) => active && setResults(claims))
+      .catch((err) => active && setError(err instanceof Error ? err.message : "Unable to load claims."))
+      .finally(() => active && setIsLoadingClaims(false));
+    return () => {
+      active = false;
+    };
   }, []);
 
   function validateFile(file: File) {

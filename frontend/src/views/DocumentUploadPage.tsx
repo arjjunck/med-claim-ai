@@ -29,8 +29,9 @@ export default function DocumentUploadPage() {
   const [status, setStatus] = useState<
     "idle" | "uploading" | "success" | "error"
   >("idle");
-  const [error, setError] = useState("");
-  const [isLoadingDocuments, setIsLoadingDocuments] = useState(false);
+  const [error, setError] = useState(() => (localStorage.getItem("token") ? "" : "You must be logged in to load documents."));
+  // Loading from the start when signed in: the first fetch begins on mount.
+  const [isLoadingDocuments, setIsLoadingDocuments] = useState(() => Boolean(localStorage.getItem("token")));
 const [selectedDocument, setSelectedDocument] = useState<DocumentDetails | null>(null);
 
   async function loadDocuments() {
@@ -52,8 +53,18 @@ const [selectedDocument, setSelectedDocument] = useState<DocumentDetails | null>
     }
   }
 
+  // Fetch on mount; state is only set in the promise callbacks, and not after unmount.
   useEffect(() => {
-    loadDocuments();
+    const token = localStorage.getItem("token");
+    if (!token) return;
+    let active = true;
+    getUploadedDocuments(token)
+      .then((result) => active && setDocuments(result))
+      .catch((err) => active && setError(err instanceof Error ? err.message : "Unable to load documents."))
+      .finally(() => active && setIsLoadingDocuments(false));
+    return () => {
+      active = false;
+    };
   }, []);
 
   function validateFile(file: File) {
