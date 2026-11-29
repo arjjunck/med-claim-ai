@@ -1,1 +1,5 @@
-{}
+{
+  "flag_recall": 0.95,
+  "no_issues_precision": 0.95,
+  "majority_accuracy": 0.75
+}

@@ -70,8 +70,20 @@ Off-topic questions retrieve no sources in every configuration (relevance thresh
 a ceiling, not proof of perfection. LLM-judged answer correctness and faithfulness have not been
 published yet: see [evals](evals/README.md) to run them.
 
-**Compliance agent:** see [`evals/results/agent-summary.json`](evals/results/agent-summary.json) (30
-labelled claims, several runs each: accuracy, majority accuracy, consistency, flag recall).
+**Compliance agent** (30 labelled claims x 3 runs, 0 errors, [results](evals/results/agent-summary.json))
+
+| Metric | Value | Meaning |
+|---|---:|---|
+| flag_recall | 1.000 | every run flagged every claim that breaks a policy rule (51/51) |
+| no_issues_precision | 1.000 | every "no issues" verdict was correct |
+| no_issues_recall | 0.564 | clean claims reported as clean (22/39 runs); the rest were flagged unnecessarily |
+| majority_accuracy | 0.833 | per-claim majority vote correct (25/30) |
+| consistency | 0.667 | claims where all 3 runs agreed |
+
+The agent fails safe: it has not missed a bad claim, but it over-flags clean ones, mostly by treating
+facts the claim data cannot show (such as provider registration) as violations, and by reading "above
+EUR 700" as "EUR 700 or more". This is the next thing to fix, measured against a new held-out claim set
+so the prompt is not tuned to these 30 claims ([engineering log](docs/engineering-log.md) #17-18).
 
 **Tenant isolation:** integration tests on a real Postgres prove tenant B cannot read, search or write
 tenant A's data; removing the protection makes them fail.

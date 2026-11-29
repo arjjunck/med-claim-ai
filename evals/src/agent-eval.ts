@@ -108,6 +108,8 @@ async function main() {
     consistency: mean(perClaim.map((c) => (c.consistent ? 1 : 0))),
     // Of claims that should be flagged, the share of runs that flagged them (missed flags are the costly error).
     flag_recall: mean(completed.filter((r) => r.claim.expected === "flagged").map((r) => (r.verdict === "flagged" ? 1 : 0))),
+    // Of clean claims, the share of runs that reported no issues (false flags cost reviewer time).
+    no_issues_recall: mean(completed.filter((r) => r.claim.expected === "no_issues").map((r) => (r.verdict === "no_issues" ? 1 : 0))),
     no_issues_precision: mean(completed.filter((r) => r.verdict === "no_issues").map((r) => (r.claim.expected === "no_issues" ? 1 : 0))),
     fail_safe_rate: mean(completed.map((r) => (r.failSafe ? 1 : 0))),
     error_rate: results.length ? (results.length - completed.length) / results.length : Number.NaN,

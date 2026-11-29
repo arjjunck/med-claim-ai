@@ -22,6 +22,8 @@ the error only visible to a measurement, a real-data migration, or a test design
 | 14 | `EF Relational` reached dependent projects as 9.0.1 while Infrastructure was compiled against 9.0.4 (only a warning until a new project referenced it). | New integration test project failed to compile (CS1705) | Direct package reference |
 | 15 | An e2e test treated the selected-file preview as "upload finished". | Test failure screenshot: chat had no document | Wait for the server's confirmation message |
 | 16 | Rebuilding one container with Compose restarted its dependencies mid-evaluation, contaminating the run. | Error count in the eval log | `--no-deps`; reran the evaluation from scratch |
+| 17 | When NVIDIA kept rate limiting past the agent's six retries, the agent answered a generic 500 (and reported it to Sentry as a bug); 11% of an eval run errored and the run was invalid. | The eval's invalid-run guard (more than 5% errors), then the agent log: every error was `LLM HTTP 429 after 6 attempts` | `LlmRateLimitError` -> 503 + Retry-After, not sent to Sentry; the eval waits and retries on 503 and counts the retries (`f2816e4`) |
+| 18 | The agent over-flags clean claims: only 22 of 39 clean-claim runs reported no issues, although no bad claim was missed. | Agent eval, then the audit trail of the flagged runs: "provider registration could not be verified" (the claim data has no such field) and EUR 700 flagged under an "above EUR 700" rule | Open. Not tuned against the same 30 claims; the fix needs a held-out claim set to measure on |
 
 ## Takeaways
 
