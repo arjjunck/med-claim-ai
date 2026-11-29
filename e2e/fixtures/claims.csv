@@ -1,0 +1,2 @@
+ClaimNumber,PatientReference,ProcedureCode,Amount,ClaimDate,ProviderName,Description
+E2E-1,PAT-E2E,DENTAL,300.00,2026-04-01,Smile Studio,Teeth whitening
