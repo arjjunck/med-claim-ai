@@ -21,7 +21,6 @@ builder.Services.AddScoped<PasswordService>();
 builder.Services.AddScoped<JwtTokenService>();
 builder.Services.AddScoped<TextChunker>();
 builder.Services.AddScoped<ClaimRiskEngine>();
-builder.Services.AddScoped<SimpleChunkSearchService>();
 
 // NVIDIA API clients. The standard resilience handler retries transient failures (408, 429, 5xx,
 // network errors) with exponential backoff and jitter, and adds per-attempt and total timeouts
@@ -41,6 +40,15 @@ builder.Services.AddHttpClient<EmbeddingService>(UseNvidiaAuth)
         options.TotalRequestTimeout.Timeout = TimeSpan.FromSeconds(60);
     });
 
+builder.Services.AddHttpClient<RerankService>(UseNvidiaAuth)
+    .AddStandardResilienceHandler(options =>
+    {
+        options.AttemptTimeout.Timeout = TimeSpan.FromSeconds(15);
+        options.CircuitBreaker.SamplingDuration = TimeSpan.FromSeconds(30);
+        options.TotalRequestTimeout.Timeout = TimeSpan.FromSeconds(30);
+        options.Retry.MaxRetryAttempts = 1;
+    });
+
 builder.Services.AddHttpClient<AiAnswerService>(UseNvidiaAuth)
     .AddStandardResilienceHandler(options =>
     {
@@ -49,7 +57,8 @@ builder.Services.AddHttpClient<AiAnswerService>(UseNvidiaAuth)
         options.TotalRequestTimeout.Timeout = TimeSpan.FromSeconds(150);
         options.Retry.MaxRetryAttempts = 2;
     });
-builder.Services.AddScoped<MediClaim.Infrastructure.Search.VectorSearchService>();
+builder.Services.AddScoped<MediClaim.Infrastructure.Search.HybridSearchService>();
+builder.Services.AddScoped<MediClaim.Api.Services.RetrievalPipeline>();
 
 builder.Services.AddAuthentication(JwtBearerDefaults.AuthenticationScheme)
     .AddJwtBearer(options =>
