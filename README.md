@@ -70,20 +70,24 @@ Off-topic questions retrieve no sources in every configuration (relevance thresh
 a ceiling, not proof of perfection. LLM-judged answer correctness and faithfulness have not been
 published yet: see [evals](evals/README.md) to run them.
 
-**Compliance agent** (30 labelled claims x 3 runs, 0 errors, [results](evals/results/agent-summary.json))
+**Compliance agent** (each claim reviewed 3 times, 0 errors; results: [30 claims](evals/results/agent-summary.json),
+[28 held-out claims](evals/results/agent-summary-holdout.json))
 
-| Metric | Value | Meaning |
-|---|---:|---|
-| flag_recall | 1.000 | every run flagged every claim that breaks a policy rule (51/51) |
-| no_issues_precision | 1.000 | every "no issues" verdict was correct |
-| no_issues_recall | 0.564 | clean claims reported as clean (22/39 runs); the rest were flagged unnecessarily |
-| majority_accuracy | 0.833 | per-claim majority vote correct (25/30) |
-| consistency | 0.667 | claims where all 3 runs agreed |
+| Metric | 30 claims | 28 held-out | Meaning |
+|---|---:|---:|---|
+| flag_recall | 1.000 | 1.000 | every run flagged every claim that breaks a policy rule (51/51, 48/48) |
+| no_issues_precision | 1.000 | 1.000 | every "no issues" verdict was correct |
+| no_issues_recall | 0.974 | 1.000 | clean claims reported as clean (38/39, 36/36 runs) |
+| majority_accuracy | 1.000 | 1.000 | per-claim majority vote correct (30/30, 28/28) |
+| consistency | 0.967 | 1.000 | claims where all 3 runs agreed (29/30, 28/28) |
 
-The agent fails safe: it has not missed a bad claim, but it over-flags clean ones, mostly by treating
-facts the claim data cannot show (such as provider registration) as violations, and by reading "above
-EUR 700" as "EUR 700 or more". This is the next thing to fix, measured against a new held-out claim set
-so the prompt is not tuned to these 30 claims ([engineering log](docs/engineering-log.md) #17-18).
+The first version over-flagged clean claims (no_issues_recall 0.564 on the 30 claims, 0.583 on the
+held-out set): it treated facts the claim data cannot show, such as provider registration, as
+violations, and read "above EUR 700" as "EUR 700 or more". The prompt now flags only a concrete issue
+tied to a fact in the claim. The held-out set was written and committed before the prompt changed, so
+the fix is measured on claims it was not tuned to ([baseline](evals/results/agent-summary-holdout-baseline.json),
+[engineering log](docs/engineering-log.md) #17-18). The one remaining miss is a claim at exactly
+EUR 700, flagged in 1 of 3 runs.
 
 **Tenant isolation:** integration tests on a real Postgres prove tenant B cannot read, search or write
 tenant A's data; removing the protection makes them fail.
